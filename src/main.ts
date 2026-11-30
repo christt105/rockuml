@@ -5,6 +5,7 @@ import { LiveMermaid } from "./live-mermaid";
 import { DiagramView, diagramViewType } from "./diagram-view";
 import { renderMermaid } from "./mermaid-render";
 import { PlantUmlBlock } from "./plantuml-block";
+import { registerPlantUmlFiles } from "./plantuml-files";
 import { PlantUmlRenderer } from "./plantuml-renderer";
 import { ReadingMermaid } from "./reading-mermaid";
 import { RockUmlSettingTab } from "./settings/RockUmlSettingTab";
@@ -18,6 +19,7 @@ export default class RockUmlPlugin extends Plugin {
 		this.addSettingTab(new RockUmlSettingTab(this.app, this));
 		const getSettings = () => this.settings;
 		const plantUml = new PlantUmlRenderer();
+		registerPlantUmlFiles(this, plantUml, getSettings);
 		const sources = new WeakMap<Node, string>();
 		const sections = new Map<HTMLElement, ReadingMermaid>();
 		const open = async (diagram: Diagram) => {

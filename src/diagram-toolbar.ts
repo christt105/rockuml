@@ -16,7 +16,7 @@ export function diagramToolbar(
 	open: ((diagram: Diagram) => Promise<void>) | undefined,
 	getSettings: () => RockUmlSettings,
 	language: DiagramLanguage = "mermaid",
-	view?: { svg: () => SVGSVGElement | undefined },
+	view?: { svg: () => SVGSVGElement | undefined; showNumber: () => boolean },
 ): HTMLElement {
 	element.querySelector(":scope > .rockuml-toolbar")?.remove();
 	const label = language === "mermaid" ? "Mermaid" : "PlantUML";
@@ -64,10 +64,11 @@ export function diagramToolbar(
 	}
 	button("Export SVG", "download", () => run(async ({ source, noteName, number }) => {
 		const settings = getSettings();
+		const index = view?.showNumber() === false ? undefined : number;
 		const background = backgroundColor(settings);
 		const noteSvg = getSvg();
 		const svg = await exportSvg(source, settings, "svg");
-		downloadBlob(svgBlob(svg, noteSvg, background), svgExportFileName(noteName, number), doc);
+		downloadBlob(svgBlob(svg, noteSvg, background), svgExportFileName(noteName, index), doc);
 	}));
 	button("Export PNG", "image", control => {
 		const box = control.getBoundingClientRect();
@@ -76,12 +77,13 @@ export function diagramToolbar(
 			menu.addItem(item => item.setTitle(`Export PNG at ${scale}×`).onClick(() => {
 				run(async ({ source, noteName, number }) => {
 					const settings = getSettings();
+					const index = view?.showNumber() === false ? undefined : number;
 					const progress = new Notice("Preparing PNG…", 0);
 					control.disabled = true;
 					try {
 						const svg = await exportSvg(source, settings, "png");
 						const blob = await pngBlob(svg, scale, doc.body, backgroundColor(settings));
-						downloadBlob(blob, pngExportFileName(noteName, number, scale), doc);
+						downloadBlob(blob, pngExportFileName(noteName, index, scale), doc);
 					} finally {
 						progress.hide();
 						control.disabled = false;

@@ -2,7 +2,7 @@ import { Component, setIcon } from "obsidian";
 import { createControlGroup } from "./control-group";
 import type { DiagramLanguage } from "./diagram";
 import { svgSize } from "./svg-size";
-import { boundedScale, fitDiagram, pan, zoomAt } from "./pan-zoom";
+import { boundedScale, fitDiagram, pan, similarDiagramSize, zoomAt } from "./pan-zoom";
 import type { Point } from "./point";
 import type { Size } from "./size";
 import type { Transform } from "./transform";
@@ -88,13 +88,17 @@ export class DiagramCanvas extends Component {
 		this.status.setText(message);
 	}
 
-	show(svg: SVGSVGElement, language: DiagramLanguage): void {
+	show(svg: SVGSVGElement, language: DiagramLanguage, preservePosition = false): void {
+		const size = svgSize(svg);
+		const keepPosition = preservePosition && this.size && similarDiagramSize(this.size, size);
 		this.stage.toggleClass("mermaid", language === "mermaid");
-		this.size = svgSize(svg);
+		this.size = size;
 		this.stage.style.width = `${this.size.width}px`;
 		this.stage.style.height = `${this.size.height}px`;
 		this.stage.replaceChildren(svg);
-		this.fit();
+		if (!keepPosition) {
+			this.fit();
+		}
 	}
 
 	private center(): Point {
