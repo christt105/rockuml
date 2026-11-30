@@ -1,5 +1,8 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import process from "node:process";
 import { build } from "esbuild";
 import { expect, it } from "vitest";
@@ -98,10 +101,19 @@ it.skipIf(!chrome && !process.env.CI)("preserves real PlantUML diagrams and stri
 		write: false,
 	});
 	const html = `<body><script>${bundle.outputFiles[0].text.replace(/<\/script/gi, "<\\/script")}</script></body>`;
-	const output = execFileSync(chrome!, [
-		"--headless", "--no-sandbox", "--disable-background-networking", "--host-resolver-rules=MAP * ~NOTFOUND",
-		"--dump-dom", `data:text/html;charset=utf-8,${encodeURIComponent(html)}`,
-	], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 15000 });
+	const dir = mkdtempSync(join(tmpdir(), "rockuml-chrome-"));
+	let output: string;
+	try {
+		const page = join(dir, "index.html");
+		writeFileSync(page, html);
+		output = execFileSync(chrome!, [
+			"--headless", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", "--no-first-run",
+			"--no-default-browser-check", "--disable-background-networking", "--host-resolver-rules=MAP * ~NOTFOUND",
+			`--user-data-dir=${join(dir, "profile")}`, "--dump-dom", pathToFileURL(page).href,
+		], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 60000 });
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
 	const result = /<body data-result="([^"]*)"/.exec(output)?.[1];
 	expect(result).toBe("passed");
-}, 20000);
+}, 90000);
