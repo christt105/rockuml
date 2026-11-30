@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { boundedScale, fitDiagram, pan, zoomAt } from "./pan-zoom";
+import { boundedScale, fitDiagram, pan, similarDiagramSize, zoomAt } from "./pan-zoom";
 
 it("keeps the diagram point below the cursor fixed when zooming", () => {
 	const transform = { x: 10, y: -10, scale: 0.5 };
@@ -28,4 +28,11 @@ it("lets a very large diagram zoom out to its fit scale", () => {
 	expect(boundedScale(0.001, 0.025)).toBe(0.025);
 	expect(boundedScale(0.001, 0.4)).toBe(0.05);
 	expect(boundedScale(30, 0.4)).toBe(16);
+});
+
+it("keeps the existing position when both SVG dimensions change by at most ten percent", () => {
+	const previous = { width: 100, height: 200 };
+	expect(similarDiagramSize(previous, { width: 110, height: 180 })).toBe(true);
+	expect(similarDiagramSize(previous, { width: 111, height: 200 })).toBe(false);
+	expect(similarDiagramSize(previous, { width: 100, height: 179 })).toBe(false);
 });

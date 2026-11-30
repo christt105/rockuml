@@ -29,6 +29,12 @@ Set **PlantUML server URL** in RockUML settings to the base address of your serv
 
 Put your diagram in a fenced `plantuml` block. The block displays syntax errors returned by the server. For PlantUML exports, **Export theme** selects the background color when **Export background** is **Solid**. Diagram colors come from the PlantUML render.
 
+## Open PlantUML files
+
+RockUML opens `.puml`, `.plantuml`, `.pu`, and `.iuml` files in their own tabs. If another plugin already owns an extension, RockUML lists the affected extensions in a notice. Disable the PlantUML plugin or the other plugin that registered them, then reload RockUML to open those files here.
+
+Use **Diagram**, **Source**, or **Split** to switch modes. Source edits save automatically, and the preview keeps the last successful render if an edit has a syntax error. Use **Previous** and **Next** to browse files with multiple diagrams. The **New PlantUML diagram** command creates a starter file in the active file’s folder, or at the vault root when no file is active. The folder menu offers the same action for the selected folder.
+
 ## Development
 
 Use Node.js 24.
@@ -46,7 +52,7 @@ The SVG regression test runs in Chrome or Chromium. Set `CHROME_BIN` if your exe
 
 ## Network use
 
-RockUML sends PlantUML diagram source to the server you configure to generate SVG. It sends plain text to the `/svg` endpoint with POST and uses GET with the compressed source in the URL when the server does not support POST. The server can read the diagram source in either case. The URL is blank by default, so RockUML makes no requests until you configure a server and render a PlantUML block. Mermaid renders locally in Obsidian.
+RockUML sends PlantUML diagram source to the server you configure to generate SVG. It sends plain text to the `/svg` endpoint with POST and uses GET with the compressed source in the URL when the server does not support POST. The server can read the diagram source in either case. The URL is blank by default, so RockUML makes no requests until you configure a server and render a PlantUML diagram. Mermaid renders locally in Obsidian.
 
 ## License
 

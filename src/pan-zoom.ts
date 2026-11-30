@@ -31,3 +31,9 @@ export function fitDiagram(viewport: Size, diagram: Size, padding = 24): Transfo
 export function boundedScale(scale: number, fitScale: number): number {
 	return Math.min(16, Math.max(Math.min(0.05, fitScale), scale));
 }
+
+
+export function similarDiagramSize(previous: Size, next: Size): boolean {
+	return Math.abs(next.width - previous.width) <= previous.width * 0.1
+		&& Math.abs(next.height - previous.height) <= previous.height * 0.1;
+}

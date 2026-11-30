@@ -99,3 +99,60 @@
 	max-width: 100%;
 	height: auto;
 }
+
+.rockuml-file-controls,
+.rockuml-file-modes,
+.rockuml-file-navigation,
+.rockuml-view-actions {
+	display: flex;
+	align-items: center;
+	gap: var(--size-2-2);
+}
+
+.rockuml-file-controls {
+	flex-wrap: wrap;
+	padding: var(--size-2-2);
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.rockuml-file-modes > button[aria-pressed="true"] {
+	background: var(--interactive-accent);
+	color: var(--text-on-accent);
+}
+
+.rockuml-view-actions {
+	margin-inline-start: auto;
+}
+
+.rockuml-file-status {
+	padding: var(--size-2-2) var(--size-4-4);
+	background: var(--background-secondary);
+}
+
+.rockuml-file-panes {
+	display: flex;
+	flex: 1;
+	min-height: 0;
+}
+
+.rockuml-file-source,
+.rockuml-file-preview {
+	flex: 1 1 0;
+	min-width: 0;
+}
+
+.rockuml-file-source {
+	resize: none;
+	border-radius: 0;
+	font-family: var(--font-monospace);
+	white-space: pre;
+}
+
+.rockuml-file-preview {
+	display: flex;
+	flex-direction: column;
+}
+
+.rockuml-file-view [hidden] {
+	display: none;
+}

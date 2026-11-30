@@ -1,0 +1,182 @@
+import type { WorkspaceLeaf } from "obsidian";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { PlantUmlFileView } from "./plantuml-file-view";
+import { PlantUmlRenderer } from "./plantuml-renderer";
+import { loadSettings } from "./settings/rockuml-settings";
+
+const { request, save, saveLayout, show, reset, resize, setStatus } = vi.hoisted(() => ({
+	request: vi.fn(), save: vi.fn(), saveLayout: vi.fn(), show: vi.fn(), reset: vi.fn(), resize: vi.fn(), setStatus: vi.fn(),
+}));
+
+function element() {
+	const node = Object.assign(new EventTarget(), {
+		value: "",
+		hidden: false,
+		focused: false,
+		win: { setTimeout, clearTimeout },
+		ownerDocument: {},
+		buttons: new Map<string, EventTarget>(),
+		attributes: new Map<string, string>(),
+		addClass: vi.fn(),
+		setText: setStatus,
+		matches: () => node.focused,
+		setAttribute: (name: string, value: string) => node.attributes.set(name, value),
+		createDiv: () => element(),
+		createSpan: () => element(),
+		createEl: (tag: string, options: { text?: string }) => {
+			const child = element();
+			node.buttons.set(options.text ?? tag, child);
+			return child;
+		},
+	});
+	return node;
+}
+
+vi.mock("obsidian", () => ({
+	TextFileView: class {
+		contentEl = element();
+		app = { workspace: { requestSaveLayout: saveLayout } };
+		file = { basename: "Example", path: "Example.puml" };
+		requestSave = save;
+		getState() { return { file: this.file.path }; }
+		setState() { return Promise.resolve(); }
+		save() { return Promise.resolve(); }
+		onClose() { return Promise.resolve(); }
+		addChild = (child: unknown) => child;
+		registerDomEvent = (target: EventTarget, name: string, action: EventListener) => target.addEventListener(name, action);
+	},
+	requestUrl: request,
+}));
+
+vi.mock("./diagram-canvas", () => ({
+	DiagramCanvas: class {
+		show = show;
+		reset = reset;
+		resize = resize;
+		get svg() {
+			return show.mock.calls.at(-1)?.[0] as unknown;
+		}
+	},
+}));
+
+vi.mock("./control-group", () => ({
+	createControlGroup: (host: ReturnType<typeof element>) => host,
+}));
+vi.mock("./diagram-toolbar", () => ({ diagramToolbar: vi.fn() }));
+vi.mock("./plantuml-svg", () => ({
+	parsePlantUmlSvg: () => ({}),
+	sanitizePlantUmlSvg: () => ({}),
+}));
+
+const server = "https://example.test";
+const first = "@startuml\nA -> B\n@enduml";
+const second = "@startuml\nB -> C\n@enduml";
+
+beforeEach(() => {
+	vi.useFakeTimers();
+	vi.resetAllMocks();
+	request.mockResolvedValue({ status: 200, text: "svg" });
+});
+
+afterEach(() => vi.useRealTimers());
+
+async function open(source: string, serverUrl = server, mode = "diagram") {
+	const view = new PlantUmlFileView({} as WorkspaceLeaf, new PlantUmlRenderer(), () => loadSettings({ plantUmlServerUrl: serverUrl }));
+	await view["onOpen"]();
+	await view.setState({ file: "Example.puml", mode }, { history: false });
+	view.setViewData(source, true);
+	await vi.advanceTimersByTimeAsync(0);
+	const editor = view["editor"] as unknown as ReturnType<typeof element>;
+	const edit = (value: string) => {
+		editor.value = value;
+		editor.dispatchEvent(new Event("input"));
+	};
+	return { view, editor, edit };
+}
+
+it("restores source mode and saves source edits without contacting the server", async () => {
+	const source = first.replace(/\n/g, "\r\n");
+	const { view, edit } = await open(source, server, "source");
+	expect(view.getState()).toEqual({ file: "Example.puml", mode: "source" });
+	expect(view.getViewData()).toBe(source);
+	edit(second);
+	expect(view.getViewData()).toBe(second.replace(/\n/g, "\r\n"));
+	await vi.advanceTimersByTimeAsync(300);
+	expect(save).toHaveBeenCalledOnce();
+	expect(request).not.toHaveBeenCalled();
+});
+
+it("debounces split-mode edits and keeps the previous SVG after a syntax error", async () => {
+	const { view, edit } = await open(first, server, "split");
+	expect(request).toHaveBeenCalledOnce();
+	expect(show).toHaveBeenCalledOnce();
+	expect(view["preview"].hidden).toBe(false);
+	expect(view["editor"].hidden).toBe(false);
+	request.mockResolvedValueOnce({ status: 400, text: "syntax error SVG" });
+	edit(second);
+	await vi.advanceTimersByTimeAsync(250);
+	edit(second.replace("B -> C", "invalid"));
+	await vi.advanceTimersByTimeAsync(299);
+	expect(request).toHaveBeenCalledOnce();
+	await vi.advanceTimersByTimeAsync(1);
+	expect(request).toHaveBeenCalledTimes(2);
+	expect(save).toHaveBeenCalledTimes(2);
+	expect(setStatus).toHaveBeenLastCalledWith("The diagram contains a syntax error.");
+	expect(show).toHaveBeenCalledOnce();
+	expect(reset).toHaveBeenCalledOnce();
+});
+
+it("reloads a changed file once and asks the canvas to preserve its position", async () => {
+	const { view, editor } = await open(first);
+	editor.focused = true;
+	view.setViewData(second, false);
+	await vi.advanceTimersByTimeAsync(0);
+	expect(request).toHaveBeenCalledOnce();
+	editor.focused = false;
+	editor.dispatchEvent(new Event("blur"));
+	await vi.advanceTimersByTimeAsync(0);
+	expect(request).toHaveBeenCalledTimes(2);
+	expect(show).toHaveBeenLastCalledWith(expect.anything(), "plantuml", true);
+	expect(reset).toHaveBeenCalledOnce();
+	view.setViewData(second, false);
+	await vi.advanceTimersByTimeAsync(0);
+	expect(show).toHaveBeenCalledTimes(2);
+	expect(save).not.toHaveBeenCalled();
+});
+
+it("switches between diagrams and fits each new selection", async () => {
+	const { view } = await open(`${first}\n${second}`);
+	expect(view["previous"].disabled).toBe(true);
+	view["next"].dispatchEvent(new Event("click"));
+	await vi.advanceTimersByTimeAsync(0);
+	expect(request).toHaveBeenLastCalledWith(expect.objectContaining({ body: second }));
+	expect(view["next"].disabled).toBe(true);
+	expect(reset).toHaveBeenCalledTimes(2);
+});
+
+it("opens a fragment that fails to render as source and persists the new mode", async () => {
+	request.mockResolvedValueOnce({ status: 400, text: "syntax error SVG" });
+	const { view } = await open("invalid fragment");
+	expect(request).toHaveBeenCalledWith(expect.objectContaining({ body: "@startuml\ninvalid fragment\n@enduml" }));
+	expect(view.getState()).toMatchObject({ mode: "source" });
+	expect(setStatus).toHaveBeenLastCalledWith(expect.stringContaining("syntax error"));
+	expect(saveLayout).toHaveBeenCalledOnce();
+});
+
+it("shows the shared setup instructions when no server is configured", async () => {
+	await open(first, "");
+	expect(setStatus).toHaveBeenLastCalledWith(expect.stringContaining("Set a PlantUML server URL in RockUML settings"));
+	expect(request).not.toHaveBeenCalled();
+});
+
+it("discards an old in-flight render when a new file opens", async () => {
+	let resolveOld!: (result: { status: number; text: string }) => void;
+	request.mockReturnValueOnce(new Promise(resolve => { resolveOld = resolve; }));
+	const { view } = await open(first);
+	view.setViewData(second, true);
+	await vi.advanceTimersByTimeAsync(0);
+	resolveOld({ status: 400, text: "stale error" });
+	await vi.advanceTimersByTimeAsync(0);
+	expect(show).toHaveBeenCalledOnce();
+	expect(setStatus).toHaveBeenLastCalledWith("");
+});
