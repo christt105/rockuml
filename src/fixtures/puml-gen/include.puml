@@ -1,0 +1,4 @@
+@startuml
+!include ./classes/Order.puml
+!include ./classes/Customer.puml
+@enduml

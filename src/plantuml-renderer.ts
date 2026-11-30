@@ -56,8 +56,11 @@ async function loadDiagram(endpoint: string, source: string) {
 export class PlantUmlRenderer {
 	private readonly cache = new Map<string, { source: string; response: ReturnType<typeof loadDiagram> }>();
 
-	async render(source: string, serverUrl: string, doc: Document) {
+	async render(source: string, serverUrl: string, doc: Document, expand?: (source: string) => Promise<string>) {
 		const endpoint = svgEndpoint(serverUrl);
+		if (expand) {
+			source = await expand(source);
+		}
 		const key = `${endpoint}:${hashSource(source)}`;
 		let entry = this.cache.get(key);
 		this.cache.delete(key);

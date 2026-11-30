@@ -35,6 +35,12 @@ RockUML opens `.puml`, `.plantuml`, `.pu`, and `.iuml` files in their own tabs. 
 
 Use **Diagram**, **Source**, or **Split** to switch modes. Source edits save automatically, and the preview keeps the last successful render if an edit has a syntax error. Use **Previous** and **Next** to browse files with multiple diagrams. The **New PlantUML diagram** command creates a starter file in the active file’s folder, or at the vault root when no file is active. The folder menu offers the same action for the selected folder.
 
+### Local includes
+
+Use `!include`, `!include_once`, `!include_many`, and `!includesub` with literal paths relative to the PlantUML file or the note containing the block. Each nested include is relative to the file that contains it. RockUML reads local includes from the vault and refreshes the diagram when an included file is modified.
+
+For a file with multiple diagrams, `!include classes.puml` takes the first diagram and `!include classes.puml!1` takes the second. Use `!includesub classes.puml!ID` to include a named `!startsub ID` section. The PlantUML server resolves standard library and URL includes.
+
 ## Development
 
 Use Node.js 24.
@@ -52,7 +58,7 @@ The SVG regression test runs in Chrome or Chromium. Set `CHROME_BIN` if your exe
 
 ## Network use
 
-RockUML sends PlantUML diagram source to the server you configure to generate SVG. It sends plain text to the `/svg` endpoint with POST and uses GET with the compressed source in the URL when the server does not support POST. The server can read the diagram source in either case. The URL is blank by default, so RockUML makes no requests until you configure a server and render a PlantUML diagram. Mermaid renders locally in Obsidian.
+RockUML sends PlantUML diagram source and the contents of its local includes to the server you configure to generate SVG. It sends plain text to the `/svg` endpoint with POST and uses GET with the compressed source in the URL when the server does not support POST. The server can read the diagram source in either case. The URL is blank by default, so RockUML makes no requests until you configure a server and render a PlantUML diagram. Mermaid renders locally in Obsidian.
 
 ## License
 

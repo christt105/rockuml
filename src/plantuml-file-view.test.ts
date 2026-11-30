@@ -4,8 +4,9 @@ import { PlantUmlFileView } from "./plantuml-file-view";
 import { PlantUmlRenderer } from "./plantuml-renderer";
 import { loadSettings } from "./settings/rockuml-settings";
 
-const { request, save, saveLayout, show, reset, resize, setStatus } = vi.hoisted(() => ({
+const { request, save, saveLayout, show, reset, resize, setStatus, read, modify } = vi.hoisted(() => ({
 	request: vi.fn(), save: vi.fn(), saveLayout: vi.fn(), show: vi.fn(), reset: vi.fn(), resize: vi.fn(), setStatus: vi.fn(),
+	read: vi.fn(), modify: { callback: undefined as ((file: { path: string }) => void) | undefined },
 }));
 
 function element() {
@@ -35,15 +36,25 @@ function element() {
 vi.mock("obsidian", () => ({
 	TextFileView: class {
 		contentEl = element();
-		app = { workspace: { requestSaveLayout: saveLayout } };
-		file = { basename: "Example", path: "Example.puml" };
+		app = {
+			workspace: { requestSaveLayout: saveLayout },
+			vault: {
+				getFileByPath: (path: string) => ({ path }),
+				cachedRead: read,
+				on: (_name: string, callback: typeof modify.callback) => { modify.callback = callback; },
+			},
+		};
+		file = { basename: "Example", path: "diagrams/Example.puml" };
 		requestSave = save;
 		getState() { return { file: this.file.path }; }
 		setState() { return Promise.resolve(); }
 		save() { return Promise.resolve(); }
 		onClose() { return Promise.resolve(); }
-		addChild = (child: unknown) => child;
+		addChild = (child: { onload?(): void }) => { child.onload?.(); return child; };
 		registerDomEvent = (target: EventTarget, name: string, action: EventListener) => target.addEventListener(name, action);
+	},
+	Component: class {
+		registerEvent() {}
 	},
 	requestUrl: request,
 }));
@@ -83,7 +94,7 @@ afterEach(() => vi.useRealTimers());
 async function open(source: string, serverUrl = server, mode = "diagram") {
 	const view = new PlantUmlFileView({} as WorkspaceLeaf, new PlantUmlRenderer(), () => loadSettings({ plantUmlServerUrl: serverUrl }));
 	await view["onOpen"]();
-	await view.setState({ file: "Example.puml", mode }, { history: false });
+	await view.setState({ file: "diagrams/Example.puml", mode }, { history: false });
 	view.setViewData(source, true);
 	await vi.advanceTimersByTimeAsync(0);
 	const editor = view["editor"] as unknown as ReturnType<typeof element>;
@@ -97,7 +108,7 @@ async function open(source: string, serverUrl = server, mode = "diagram") {
 it("restores source mode and saves source edits without contacting the server", async () => {
 	const source = first.replace(/\n/g, "\r\n");
 	const { view, edit } = await open(source, server, "source");
-	expect(view.getState()).toEqual({ file: "Example.puml", mode: "source" });
+	expect(view.getState()).toEqual({ file: "diagrams/Example.puml", mode: "source" });
 	expect(view.getViewData()).toBe(source);
 	edit(second);
 	expect(view.getViewData()).toBe(second.replace(/\n/g, "\r\n"));
@@ -179,4 +190,26 @@ it("discards an old in-flight render when a new file opens", async () => {
 	await vi.advanceTimersByTimeAsync(0);
 	expect(show).toHaveBeenCalledOnce();
 	expect(setStatus).toHaveBeenLastCalledWith("");
+});
+
+it("refreshes the file preview when an included file is modified and caches the expanded text", async () => {
+	read.mockResolvedValue("class Original");
+	await open("@startuml\n!include types.iuml\n@enduml");
+	expect(read).toHaveBeenLastCalledWith({ path: "diagrams/types.iuml" });
+	expect(request).toHaveBeenLastCalledWith(expect.objectContaining({ body: "@startuml\nclass Original\n@enduml" }));
+
+	modify.callback?.({ path: "unrelated.iuml" });
+	await vi.advanceTimersByTimeAsync(0);
+	expect(read).toHaveBeenCalledOnce();
+
+	modify.callback?.({ path: "diagrams/types.iuml" });
+	await vi.advanceTimersByTimeAsync(0);
+	expect(read).toHaveBeenCalledTimes(2);
+	expect(request).toHaveBeenCalledOnce();
+
+	read.mockResolvedValue("class Updated");
+	modify.callback?.({ path: "diagrams/types.iuml" });
+	await vi.advanceTimersByTimeAsync(0);
+	expect(request).toHaveBeenCalledTimes(2);
+	expect(request).toHaveBeenLastCalledWith(expect.objectContaining({ body: "@startuml\nclass Updated\n@enduml" }));
 });

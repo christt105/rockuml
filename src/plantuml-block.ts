@@ -7,9 +7,12 @@ import { diagramToolbar } from "./diagram-toolbar";
 import type { PlantUmlRenderer } from "./plantuml-renderer";
 import type { RockUmlSettings } from "./settings/rockuml-settings";
 import { svgSize } from "./svg-size";
+import { VaultPlantUmlIncludes } from "./vault-plantuml-includes";
 
 export class PlantUmlBlock extends MarkdownRenderChild {
-	private active = false;
+	private revision = 0;
+	private status!: HTMLElement;
+	private readonly includes: VaultPlantUmlIncludes;
 
 	constructor(
 		element: HTMLElement,
@@ -21,37 +24,50 @@ export class PlantUmlBlock extends MarkdownRenderChild {
 		private readonly getSettings: () => RockUmlSettings,
 	) {
 		super(element);
+		this.includes = this.addChild(new VaultPlantUmlIncludes(app.vault, () => { void this.render(); }));
 	}
 
 	override onload(): void {
-		this.active = true;
+		this.containerEl.addClass("rockuml-plantuml");
+		this.status = this.containerEl.createDiv({ text: "Rendering PlantUML…", attr: { role: "status" } });
 		void this.render();
 	}
 
 	override onunload(): void {
-		this.active = false;
+		this.revision++;
+		this.includes.clear();
 		this.containerEl.replaceChildren();
 	}
 
 	private async render(): Promise<void> {
 		const element = this.containerEl;
-		element.addClass("rockuml-plantuml");
-		const status = element.createDiv({ text: "Rendering PlantUML…", attr: { role: "status" } });
+		const revision = ++this.revision;
 		try {
-			const { svg, syntaxError } = await this.renderer.render(this.source, this.getSettings().plantUmlServerUrl, element.ownerDocument);
-			if (!this.active || status.parentElement !== element) {
+			const { svg, syntaxError } = await this.renderer.render(
+				this.source, this.getSettings().plantUmlServerUrl, element.ownerDocument,
+				source => this.includes.expand(source, this.context.sourcePath),
+			);
+			if (revision !== this.revision) {
 				return;
 			}
 			svgSize(svg);
-			element.append(svg);
+			const previous = element.querySelector(":scope > svg");
+			if (!previous) {
+				element.append(svg);
+			} else if (!syntaxError) {
+				previous.replaceWith(svg);
+			}
+			this.status.hidden = !syntaxError;
 			if (syntaxError) {
-				status.setText("The diagram contains a syntax error.");
-			} else {
-				status.remove();
+				this.status.setText("The diagram contains a syntax error.");
+			} else if (!element.querySelector(":scope > .rockuml-toolbar")) {
 				diagramToolbar(element, () => this.getDiagram(), this.open, this.getSettings, "plantuml");
 			}
 		} catch (error) {
-			status.setText(error instanceof Error ? error.message : "PlantUML could not render this diagram.");
+			if (revision === this.revision) {
+				this.status.hidden = false;
+				this.status.setText(error instanceof Error ? error.message : "PlantUML could not render this diagram.");
+			}
 		}
 	}
 
@@ -65,7 +81,7 @@ export class PlantUmlBlock extends MarkdownRenderChild {
 			const line = editor.state.doc.lineAt(editor.posAtDOM(widget)).number - 1;
 			const block = diagramBlocks(editor.state.doc.toString(), "plantuml").find(block => line >= block.start && line <= block.end);
 			if (block) {
-				return { language: "plantuml", source: this.source, noteName, number: block.number };
+				return { language: "plantuml", source: this.source, sourcePath: this.context.sourcePath, noteName, number: block.number };
 			}
 		}
 		const markdown = section?.text ?? (file ? await this.app.vault.cachedRead(file) : "");
@@ -73,6 +89,6 @@ export class PlantUmlBlock extends MarkdownRenderChild {
 		const sectionBlocks = blocks.filter(block => block.start >= start && block.start <= end);
 		const sameSource = (block: { source: string }) => block.source.trim() === this.source.trim();
 		const block = sectionBlocks.find(sameSource) ?? blocks.find(sameSource) ?? sectionBlocks[0];
-		return { language: "plantuml", source: this.source, noteName, number: block?.number ?? 1 };
+		return { language: "plantuml", source: this.source, sourcePath: this.context.sourcePath, noteName, number: block?.number ?? 1 };
 	}
 }

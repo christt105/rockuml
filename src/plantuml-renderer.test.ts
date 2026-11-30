@@ -78,3 +78,10 @@ it("shares requests and gives each render a new SVG, with separate entries by se
 	await renderer.render("Bob -> Alice : bye", server, doc);
 	expect(request).toHaveBeenCalledTimes(3);
 });
+
+it("validates the server URL before reading local includes", async () => {
+	const expand = vi.fn();
+	await expect(new PlantUmlRenderer().render(source, "", doc, expand)).rejects.toThrow("RockUML settings");
+	expect(expand).not.toHaveBeenCalled();
+	expect(request).not.toHaveBeenCalled();
+});

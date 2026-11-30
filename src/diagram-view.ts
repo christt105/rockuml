@@ -2,16 +2,23 @@ import { ItemView, type ViewStateResult, type WorkspaceLeaf } from "obsidian";
 import type { Diagram } from "./diagram";
 import { DiagramCanvas } from "./diagram-canvas";
 import { diagramFromState } from "./diagram-view-state";
+import { renderMermaid } from "./mermaid-render";
+import type { PlantUmlRenderer } from "./plantuml-renderer";
+import type { RockUmlSettings } from "./settings/rockuml-settings";
+import { VaultPlantUmlIncludes } from "./vault-plantuml-includes";
 
 export const diagramViewType = "rockuml-mermaid";
 
 export class DiagramView extends ItemView {
 	private canvas!: DiagramCanvas;
+	private includes!: VaultPlantUmlIncludes;
 	private diagram?: Diagram;
+	private revision = 0;
 
 	constructor(
 		leaf: WorkspaceLeaf,
-		private readonly render: (diagram: Diagram, host: HTMLElement) => Promise<{ svg: SVGSVGElement; syntaxError?: boolean }>,
+		private readonly plantUml: PlantUmlRenderer,
+		private readonly getSettings: () => RockUmlSettings,
 	) {
 		super(leaf);
 	}
@@ -31,8 +38,14 @@ export class DiagramView extends ItemView {
 	protected override onOpen(): Promise<void> {
 		this.contentEl.addClass("rockuml-view");
 		this.canvas = this.addChild(new DiagramCanvas(this.contentEl));
+		this.includes = this.addChild(new VaultPlantUmlIncludes(this.app.vault, () => { void this.refresh(); }));
 		this.canvas.setStatus("Open a diagram from a note.");
 		return Promise.resolve();
+	}
+
+	protected override onClose(): Promise<void> {
+		this.revision++;
+		return super.onClose();
 	}
 
 	override onResize(): void {
@@ -46,23 +59,45 @@ export class DiagramView extends ItemView {
 	override async setState(state: unknown, result: ViewStateResult): Promise<void> {
 		const diagram = diagramFromState(state);
 		this.diagram = diagram;
+		const revision = ++this.revision;
+		this.includes.clear();
 		this.canvas.reset();
 		this.canvas.setStatus(diagram ? "Rendering diagram…" : "Open a diagram from a note.");
 		await super.setState(state, result);
-		if (!diagram || this.diagram !== diagram) {
+		if (revision === this.revision) {
+			await this.refresh();
+		}
+	}
+
+	private async refresh(): Promise<void> {
+		const diagram = this.diagram;
+		if (!diagram) {
 			return;
 		}
+		const revision = ++this.revision;
 		try {
-			const { svg, syntaxError } = await this.render(diagram, this.contentEl);
-			if (this.diagram !== diagram) {
+			const { svg, syntaxError } = await this.render(diagram);
+			if (revision !== this.revision) {
 				return;
 			}
-			this.canvas.show(svg, diagram.language);
+			if (!syntaxError || !this.canvas.svg) {
+				this.canvas.show(svg, diagram.language, true);
+			}
 			this.canvas.setStatus(syntaxError ? "The diagram contains a syntax error." : "");
 		} catch (error) {
-			if (this.diagram === diagram) {
+			if (revision === this.revision) {
 				this.canvas.setStatus(error instanceof Error ? error.message : "RockUML could not render this diagram.");
 			}
 		}
+	}
+
+	private async render(diagram: Diagram): Promise<{ svg: SVGSVGElement; syntaxError?: boolean }> {
+		if (diagram.language === "mermaid") {
+			return { svg: await renderMermaid(diagram.source, this.contentEl) };
+		}
+		const path = diagram.sourcePath;
+		return this.plantUml.render(diagram.source, this.getSettings().plantUmlServerUrl, this.contentEl.ownerDocument,
+			path ? source => this.includes.expand(source, path) : undefined,
+		);
 	}
 }

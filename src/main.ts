@@ -3,7 +3,6 @@ import { Plugin } from "obsidian";
 import type { Diagram } from "./diagram";
 import { LiveMermaid } from "./live-mermaid";
 import { DiagramView, diagramViewType } from "./diagram-view";
-import { renderMermaid } from "./mermaid-render";
 import { PlantUmlBlock } from "./plantuml-block";
 import { registerPlantUmlFiles } from "./plantuml-files";
 import { PlantUmlRenderer } from "./plantuml-renderer";
@@ -28,12 +27,7 @@ export default class RockUmlPlugin extends Plugin {
 			await this.app.workspace.revealLeaf(leaf);
 		};
 
-		this.registerView(diagramViewType, leaf => new DiagramView(leaf, async (diagram, host) => {
-			if (diagram.language === "plantuml") {
-				return plantUml.render(diagram.source, getSettings().plantUmlServerUrl, host.ownerDocument);
-			}
-			return { svg: await renderMermaid(diagram.source, host) };
-		}));
+		this.registerView(diagramViewType, leaf => new DiagramView(leaf, plantUml, getSettings));
 		this.registerMarkdownCodeBlockProcessor("plantuml", (source, element, context) => {
 			context.addChild(new PlantUmlBlock(element, context, this.app, source, plantUml, open, getSettings));
 		});

@@ -12,6 +12,7 @@ export function diagramFromState(state: unknown): Diagram | undefined {
 	const language = "language" in diagram ? diagram.language : "mermaid";
 	if ((language === "mermaid" || language === "plantuml") && typeof source === "string" && typeof noteName === "string" &&
 		typeof number === "number" && Number.isSafeInteger(number) && number >= 1) {
-		return { language, source, noteName, number };
+		const sourcePath = "sourcePath" in diagram && typeof diagram.sourcePath === "string" ? diagram.sourcePath : undefined;
+		return sourcePath ? { language, source, noteName, number, sourcePath } : { language, source, noteName, number };
 	}
 }
