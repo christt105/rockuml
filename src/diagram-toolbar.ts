@@ -13,13 +13,14 @@ import type { RockUmlSettings } from "./settings/rockuml-settings";
 export function diagramToolbar(
 	element: HTMLElement,
 	getDiagram: () => Diagram | Promise<Diagram>,
-	open: (diagram: Diagram) => Promise<void>,
+	open: ((diagram: Diagram) => Promise<void>) | undefined,
 	getSettings: () => RockUmlSettings,
 	language: DiagramLanguage = "mermaid",
+	view?: { svg: () => SVGSVGElement | undefined },
 ): HTMLElement {
 	element.querySelector(":scope > .rockuml-toolbar")?.remove();
 	const label = language === "mermaid" ? "Mermaid" : "PlantUML";
-	const toolbar = createControlGroup(element, "rockuml-toolbar", `${label} diagram`);
+	const toolbar = createControlGroup(element, view ? "rockuml-view-actions" : "rockuml-toolbar", `${label} diagram`);
 	const doc = element.ownerDocument;
 
 	const backgroundColor = (settings: RockUmlSettings) => {
@@ -34,7 +35,7 @@ export function diagramToolbar(
 		});
 	};
 	const getSvg = () => {
-		const svg = element.querySelector<SVGSVGElement>(":scope > svg");
+		const svg = view ? view.svg() : element.querySelector<SVGSVGElement>(":scope > svg");
 		if (!svg) {
 			throw new Error("The diagram is no longer available.");
 		}
@@ -58,7 +59,9 @@ export function diagramToolbar(
 		});
 	};
 
-	button("Open in tab", "maximize-2", () => run(open));
+	if (open) {
+		button("Open in tab", "maximize-2", () => run(open));
+	}
 	button("Export SVG", "download", () => run(async ({ source, noteName, number }) => {
 		const settings = getSettings();
 		const background = backgroundColor(settings);
