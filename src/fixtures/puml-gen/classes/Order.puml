@@ -1,0 +1,7 @@
+@startuml
+class Order {
+  +Id : int
+  +Customer : Customer
+}
+Order --> Customer
+@enduml

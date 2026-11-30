@@ -5,6 +5,7 @@ import { diagramToolbar } from "./diagram-toolbar";
 import { plantUmlFileDiagrams } from "./plantuml-diagrams";
 import type { PlantUmlRenderer } from "./plantuml-renderer";
 import type { RockUmlSettings } from "./settings/rockuml-settings";
+import { VaultPlantUmlIncludes } from "./vault-plantuml-includes";
 
 export const plantUmlFileViewType = "rockuml-plantuml-file";
 
@@ -25,6 +26,7 @@ export class PlantUmlFileView extends TextFileView {
 	private lineEnding = "\n";
 	private preview!: HTMLElement;
 	private canvas!: DiagramCanvas;
+	private includes!: VaultPlantUmlIncludes;
 	private status!: HTMLElement;
 	private navigationBar!: HTMLElement;
 	private previous!: HTMLButtonElement;
@@ -82,6 +84,11 @@ export class PlantUmlFileView extends TextFileView {
 		this.editor = panes.createEl("textarea", { cls: "rockuml-file-source", attr: { "aria-label": "Diagram source", spellcheck: "false" } });
 		this.preview = panes.createDiv("rockuml-file-preview");
 		this.canvas = this.addChild(new DiagramCanvas(this.preview));
+		this.includes = this.addChild(new VaultPlantUmlIncludes(this.app.vault, () => {
+			if (this.timer === undefined) {
+				this.scheduleRender();
+			}
+		}));
 		diagramToolbar(header, () => ({
 			language: "plantuml",
 			source: this.getViewData(),
@@ -176,6 +183,7 @@ export class PlantUmlFileView extends TextFileView {
 		this.index = 0;
 		this.updateDiagrams();
 		this.cancelRender();
+		this.includes.clear();
 		this.canvas.reset();
 		this.setStatus("");
 	}
@@ -220,6 +228,7 @@ export class PlantUmlFileView extends TextFileView {
 	private selectDiagram(index: number): void {
 		if (index >= 0 && index < this.diagrams.length) {
 			this.index = index;
+			this.includes.clear();
 			this.canvas.reset();
 			this.updateSelection();
 			this.scheduleRender();
@@ -244,10 +253,15 @@ export class PlantUmlFileView extends TextFileView {
 	}
 
 	private async render(revision: number): Promise<void> {
+		const path = this.file?.path;
+		if (!path) {
+			return;
+		}
 		this.setStatus("Rendering PlantUML…");
 		try {
 			const { svg, syntaxError } = await this.renderer.render(
 				this.diagrams[this.index], this.getSettings().plantUmlServerUrl, this.contentEl.ownerDocument,
+				source => this.includes.expand(source, path),
 			);
 			if (revision !== this.revision) {
 				return;

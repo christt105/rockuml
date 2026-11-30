@@ -1,0 +1,5 @@
+@startuml
+class Customer {
+  +Name : string
+}
+@enduml

@@ -24,3 +24,8 @@ it.each([null, {}, { ...diagram, language: "other" }, { ...diagram, source: 42 }
 	"ignores an invalid diagram (%j)",
 	saved => expect(diagramFromState({ diagram: saved })).toBeUndefined(),
 );
+
+it("restores the original note path for PlantUML includes", () => {
+	const saved = { ...diagram, language: "plantuml", sourcePath: "Design/Architecture.md" };
+	expect(diagramFromState({ diagram: saved })).toEqual(saved);
+});

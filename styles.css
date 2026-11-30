@@ -75,6 +75,9 @@
 }
 
 .rockuml-view-status {
+	position: relative;
+	width: fit-content;
+	background: var(--background-primary);
 	margin: var(--size-4-4);
 }
 
