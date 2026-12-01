@@ -65,7 +65,7 @@ vi.mock("./diagram-canvas", () => ({
 		reset = reset;
 		resize = resize;
 		get svg() {
-			return show.mock.calls.at(-1)?.[0] as unknown;
+			return show.mock.lastCall?.[0] as unknown;
 		}
 	},
 }));
