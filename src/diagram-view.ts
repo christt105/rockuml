@@ -65,6 +65,7 @@ export class DiagramView extends ItemView {
 	override async setState(state: unknown, result: ViewStateResult): Promise<void> {
 		const diagram = diagramFromState(state);
 		this.diagram = diagram;
+		this.containerEl.querySelector(".view-header-title")?.setText(this.getDisplayText());
 		const revision = ++this.revision;
 		this.includes.clear();
 		this.canvas.reset();
