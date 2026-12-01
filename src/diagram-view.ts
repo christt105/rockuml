@@ -2,6 +2,7 @@ import { ItemView, Scope, type ViewStateResult, type WorkspaceLeaf } from "obsid
 import type { Diagram } from "./diagram";
 import { DiagramCanvas } from "./diagram-canvas";
 import { diagramFromState } from "./diagram-view-state";
+import { diagramViewTitle } from "./diagram-view-title";
 import { registerSearchKeys } from "./search-keys";
 import { renderMermaid } from "./mermaid-render";
 import type { PlantUmlRenderer } from "./plantuml-renderer";
@@ -29,7 +30,7 @@ export class DiagramView extends ItemView {
 	}
 
 	override getDisplayText(): string {
-		return "Diagram viewer";
+		return diagramViewTitle(this.diagram);
 	}
 
 	override getIcon(): string {
