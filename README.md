@@ -1,12 +1,14 @@
 # RockUML
 
-RockUML is an Obsidian plugin in development for viewing, navigating, and exporting Mermaid and PlantUML diagrams. The Mermaid viewer uses Obsidian’s built-in renderer.
+View, navigate, and export Mermaid and PlantUML diagrams in Obsidian. Open any diagram in a full-width tab with pan, zoom, and search, export it as SVG or high-resolution PNG, and work with `.puml` files and their includes. Mermaid uses Obsidian's built-in renderer, and PlantUML renders on a server you choose. Nothing is sent anywhere until you configure that server.
 
-## Install with BRAT
+![A Mermaid diagram in a note with the RockUML toolbar](https://raw.githubusercontent.com/christt105/rockuml/main/docs/images/note-toolbar.png)
 
-1. Install and enable BRAT from Obsidian's Community plugins.
-2. Open BRAT's settings and add `christt105/rockuml` as a beta plugin. For a pull request build, use **Add beta plugin with frozen version** and enter the preview version from the pull request.
-3. Enable RockUML in Community plugins.
+## Install
+
+Open **Settings → Community plugins → Browse**, search for **RockUML**, then install and enable it.
+
+To try a development build, install BRAT from Community plugins and add `christt105/rockuml` as a beta plugin. For a pull request build, use **Add beta plugin with frozen version** and enter the preview version from the pull request.
 
 ## View and export diagrams
 
@@ -15,6 +17,8 @@ Hover over a rendered Mermaid or PlantUML block, or tab to its toolbar. On touch
 In the viewer, drag to pan and scroll to zoom around the pointer. The controls fit the diagram to the window, return it to actual size, or zoom in and out. PNG exports are available at 2×, 4×, and 8×. They use SVG text, so HTML formatting in labels can look different from the note. A PNG can have at most 1000 megapixels (1 billion pixels). Scales above that limit are disabled in the menu and show the resulting size; choose a lower scale or export SVG instead. Large PNGs show their progress in the notice, which has a **Cancel** button that stops the export without downloading anything.
 
 ### Search in the viewer
+
+![The diagram viewer searching for "payment"](https://raw.githubusercontent.com/christt105/rockuml/main/docs/images/viewer-search.png)
 
 Press `Ctrl+F` (`Cmd+F` on macOS) while the diagram viewer tab is active (not while typing in the source editor of a `.puml` tab) to search its text, in Mermaid and PlantUML, in note viewers and `.puml` tabs. Matching is case-insensitive and finds all matches, which are highlighted with a count such as "2 of 7". Press `Enter` or `Shift+Enter`, or use the arrow buttons, to move to the next or previous match. Matches are visited from top to bottom, and the current match is centered and zoomed to a readable size, without zooming out if you are already closer. Press `Esc` or the close button to remove the highlights. The highlights are an overlay and never appear in SVG or PNG exports. Editing a `.puml` file in split mode re-runs the search after each render. The shortcut only applies inside the viewer, so it does not change Obsidian's own search.
 
@@ -39,9 +43,13 @@ Put your diagram in a fenced `plantuml` block. The block displays syntax errors 
 
 RockUML opens `.puml`, `.plantuml`, `.pu`, and `.iuml` files in their own tabs. If another plugin already owns an extension, RockUML lists the affected extensions in a notice. Disable the PlantUML plugin or the other plugin that registered them, then reload RockUML to open those files here.
 
+![A .puml file in split mode](https://raw.githubusercontent.com/christt105/rockuml/main/docs/images/puml-split.png)
+
 Use **Diagram**, **Source**, or **Split** to switch modes. Source edits save automatically, and the preview keeps the last successful render if an edit has a syntax error. When the server reports a line in the open file, the status shows a **Go to line** button that switches to split mode and selects that line in the source. Use **Previous** and **Next** to browse files with multiple diagrams. The **New PlantUML diagram** command creates a starter file in the active file’s folder, or at the vault root when no file is active. The folder menu offers the same action for the selected folder.
 
 ### Embed PlantUML files in notes
+
+![Diagrams from a .puml file embedded in a note](https://raw.githubusercontent.com/christt105/rockuml/main/docs/images/embed.png)
 
 `![[diagrams/classes.puml]]` renders the first diagram of the file in reading view, Live Preview, and embedded notes, with the same toolbar as a `plantuml` block. **Open in tab** opens the file in its own tab. The embed refreshes when the file or one of its local includes changes. An embed that cannot be resolved stays as Obsidian's default file embed.
 
@@ -73,6 +81,10 @@ The SVG regression test runs in Chrome or Chromium. Set `CHROME_BIN` if your exe
 ## Network use
 
 RockUML sends PlantUML diagram source and the contents of its local includes to the server you configure to generate SVG. It sends plain text to the `/svg` endpoint with POST and uses GET with the compressed source in the URL when the server does not support POST. The server can read the diagram source in either case. The URL is blank by default. Once you configure a server, requests are made when rendering a PlantUML diagram or when you select **Test connection**, which sends a built-in class diagram. Mermaid renders locally in Obsidian.
+
+## Privacy
+
+RockUML has no telemetry and does not require an account. It reads and writes only files in your vault, apart from the SVG and PNG exports you choose to download. The only network requests are the PlantUML ones described in [Network use](#network-use).
 
 ## License
 
