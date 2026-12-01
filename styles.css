@@ -165,16 +165,6 @@
 	outline-offset: -2px;
 }
 
-.rockuml-stage.is-animated {
-	transition: transform 150ms ease-out;
-}
-
-@media (prefers-reduced-motion: reduce) {
-	.rockuml-stage.is-animated {
-		transition: none;
-	}
-}
-
 .rockuml-search {
 	position: absolute;
 	inset-block-start: var(--size-4-2);

@@ -43,9 +43,7 @@ export class DiagramCanvas extends Component {
 			focus: rect => this.focusRect(rect),
 			restoreFocus: () => this.viewport.focus(),
 		}));
-		this.registerDomEvent(this.stage, "transitionend", () => this.stage.removeClass("is-animated"));
 		this.registerDomEvent(this.viewport, "wheel", event => {
-			this.stage.removeClass("is-animated");
 			if (!this.size) {
 				return;
 			}
@@ -58,7 +56,6 @@ export class DiagramCanvas extends Component {
 			if (!this.size || this.drag || event.button !== 0) {
 				return;
 			}
-			this.stage.removeClass("is-animated");
 			this.viewport.setPointerCapture(event.pointerId);
 			this.viewport.addClass("is-dragging");
 			this.drag = { pointerId: event.pointerId, point: { x: event.clientX, y: event.clientY } };
@@ -153,7 +150,6 @@ export class DiagramCanvas extends Component {
 		const fit = this.fitTransform();
 		if (fit) {
 			this.fitting = false;
-			this.stage.addClass("is-animated");
 			this.apply(centerOnRect({ width: this.viewport.clientWidth, height: this.viewport.clientHeight }, rect, this.transform, fit.scale));
 		}
 	}
