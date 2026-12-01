@@ -100,6 +100,15 @@ export class PlantUmlFileView extends TextFileView {
 		}), undefined, this.getSettings, "plantuml", {
 			svg: () => this.canvas.svg,
 			showNumber: () => this.diagrams.length > 1,
+		}, transform => {
+			const path = this.file?.path;
+			if (!path) {
+				throw new Error("The diagram is no longer available.");
+			}
+			return this.renderer.render(
+				this.diagrams[this.index], this.getSettings().plantUmlServerUrl, this.contentEl.ownerDocument,
+				source => this.includes.expand(source, path), transform,
+			);
 		});
 		this.registerDomEvent(this.editor, "input", () => {
 			this.edited = true;

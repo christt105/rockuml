@@ -61,7 +61,10 @@ export class PlantUmlBlock extends MarkdownRenderChild {
 			if (syntaxError) {
 				this.status.setText("The diagram contains a syntax error.");
 			} else if (!element.querySelector(":scope > .rockuml-toolbar")) {
-				diagramToolbar(element, () => this.getDiagram(), this.open, this.getSettings, "plantuml");
+				diagramToolbar(element, () => this.getDiagram(), this.open, this.getSettings, "plantuml", undefined, transform => this.renderer.render(
+					this.source, this.getSettings().plantUmlServerUrl, element.ownerDocument,
+					source => this.includes.expand(source, this.context.sourcePath), transform,
+				));
 			}
 		} catch (error) {
 			if (revision === this.revision) {

@@ -103,6 +103,17 @@
 	height: auto;
 }
 
+.rockuml-embed > :not(.rockuml-plantuml-embed) {
+	display: none;
+}
+
+.rockuml-embed {
+	display: block;
+	padding: 0;
+	border: 0;
+	background: none;
+}
+
 .rockuml-file-controls,
 .rockuml-file-modes,
 .rockuml-file-navigation,
@@ -213,4 +224,8 @@
 .rockuml-search-hit.is-current {
 	background: color-mix(in srgb, var(--interactive-accent) 45%, transparent);
 	outline: calc(2px * var(--inverse-scale, 1)) solid var(--interactive-accent);
+}
+
+.rockuml-notice-button {
+	margin-left: var(--size-4-2);
 }
