@@ -1,6 +1,6 @@
 {
 	"name": "rockuml",
-	"version": "0.3.0",
+	"version": "1.0.0",
 	"description": "View, navigate and export Mermaid and PlantUML diagrams.",
 	"main": "main.js",
 	"type": "module",
