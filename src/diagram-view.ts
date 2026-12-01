@@ -2,6 +2,7 @@ import { ItemView, type ViewStateResult, type WorkspaceLeaf } from "obsidian";
 import type { Diagram } from "./diagram";
 import { DiagramCanvas } from "./diagram-canvas";
 import { diagramFromState } from "./diagram-view-state";
+import { diagramViewTitle } from "./diagram-view-title";
 import { renderMermaid } from "./mermaid-render";
 import type { PlantUmlRenderer } from "./plantuml-renderer";
 import type { RockUmlSettings } from "./settings/rockuml-settings";
@@ -28,7 +29,7 @@ export class DiagramView extends ItemView {
 	}
 
 	override getDisplayText(): string {
-		return "Diagram viewer";
+		return diagramViewTitle(this.diagram);
 	}
 
 	override getIcon(): string {
