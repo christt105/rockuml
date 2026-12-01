@@ -40,12 +40,25 @@ export class PlantUmlEmbeds {
 				if (embed) {
 					this.mount(embed, sourcePath(), owner);
 				}
+				record.removedNodes.forEach(node => node.instanceOf(Element) && this.release(node, owner));
 				record.addedNodes.forEach(node => node.instanceOf(Element) && scan(node));
 			}
 		});
 		observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["src"] });
 		owner.register(() => observer.disconnect());
 		scan(root);
+	}
+
+	private release(removed: Element, owner: Component): void {
+		const embeds = removed.matches(embedSelector) ? [removed] : [];
+		embeds.push(...Array.from(removed.querySelectorAll(embedSelector)));
+		for (const embed of embeds) {
+			const child = this.mounted.get(embed as HTMLElement);
+			if (child && !embed.isConnected) {
+				owner.removeChild(child);
+				this.mounted.delete(embed as HTMLElement);
+			}
+		}
 	}
 
 	private mount(embed: HTMLElement, sourcePath: string | undefined, owner: Component): void {
