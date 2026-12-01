@@ -34,6 +34,7 @@ export class PlantUmlEmbed extends Component {
 	override onload(): void {
 		this.embed.addClass("rockuml-embed");
 		this.status = this.container.createDiv({ text: "Rendering PlantUML…", attr: { role: "status" } });
+		this.registerDomEvent(this.container, "click", event => event.stopPropagation());
 		this.registerEvent(this.app.vault.on("modify", file => {
 			if (file.path === this.file.path) {
 				void this.render();
