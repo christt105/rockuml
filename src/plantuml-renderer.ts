@@ -5,7 +5,7 @@ import { parsePlantUmlSvg, sanitizePlantUmlSvg } from "./plantuml-svg";
 const unsupportedPost = [404, 405, 415, 501];
 const cacheCapacity = 64;
 
-function svgEndpoint(serverUrl: string): string {
+export function svgEndpoint(serverUrl: string): string {
 	if (!serverUrl.trim()) {
 		throw new Error("Set a PlantUML server URL in RockUML settings, then reopen this note or viewer.");
 	}
@@ -33,10 +33,11 @@ async function requestDiagram(params: RequestUrlParam) {
 	}
 }
 
-async function loadDiagram(endpoint: string, source: string) {
+export async function loadDiagram(endpoint: string, source: string, signal?: AbortSignal) {
 	let response = await requestDiagram({ url: endpoint, method: "POST", contentType: "text/plain; charset=utf-8", body: source });
 	if (unsupportedPost.includes(response.status)) {
 		const encoded = await encodePlantUml(source);
+		signal?.throwIfAborted();
 		response = await requestDiagram({ url: `${endpoint}/${encoded}`, method: "GET" });
 	}
 	const { status } = response;
