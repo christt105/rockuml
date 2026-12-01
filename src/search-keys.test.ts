@@ -6,21 +6,22 @@ import { registerSearchKeys } from "./search-keys";
 function setup(open: boolean, passThrough = false) {
 	const handlers = new Map<string, () => boolean>();
 	const scope = { register: (_mods: string[], key: string, handler: () => boolean) => { handlers.set(key, handler); } } as unknown as Scope;
-	const canvas = { openSearch: vi.fn(), closeSearch: vi.fn(() => open) } as unknown as DiagramCanvas;
+	const openSearch = vi.fn();
+	const canvas = { openSearch, closeSearch: vi.fn(() => open) } as unknown as DiagramCanvas;
 	registerSearchKeys(scope, () => canvas, () => passThrough);
-	return { handlers, canvas };
+	return { handlers, openSearch };
 }
 
 it("opens the search and consumes Mod+F", () => {
-	const { handlers, canvas } = setup(false);
+	const { handlers, openSearch } = setup(false);
 	expect(handlers.get("f")?.()).toBe(false);
-	expect(canvas.openSearch).toHaveBeenCalled();
+	expect(openSearch).toHaveBeenCalled();
 });
 
 it("lets Mod+F fall through when the pass-through check is true", () => {
-	const { handlers, canvas } = setup(false, true);
+	const { handlers, openSearch } = setup(false, true);
 	expect(handlers.get("f")?.()).toBe(true);
-	expect(canvas.openSearch).not.toHaveBeenCalled();
+	expect(openSearch).not.toHaveBeenCalled();
 });
 
 it("consumes Escape only while the search is open", () => {
