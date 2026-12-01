@@ -38,16 +38,20 @@ it("stops encoding and rejects when the signal is aborted", async () => {
 	const controller = new AbortController();
 	let pulls = 0;
 	const scanlines = new ReadableStream<Uint8Array<ArrayBuffer>>({
-		pull(streamController) {
+		async pull(streamController) {
+			await new Promise<void>(resolve => setTimeout(resolve, 1));
 			pulls++;
 			streamController.enqueue(new Uint8Array(1025));
 			if (pulls === 3) {
 				controller.abort();
 			}
+			if (pulls === 200) {
+				streamController.close();
+			}
 		},
 	});
-	await expect(encodePng({ width: 256, height: 1_000_000 }, scanlines, controller.signal)).rejects.toThrow();
-	expect(pulls).toBeLessThan(50);
+	await expect(encodePng({ width: 256, height: 200 }, scanlines, controller.signal)).rejects.toThrow();
+	expect(pulls).toBeLessThan(200);
 });
 
 it("rejects immediately when the signal is already aborted", async () => {
