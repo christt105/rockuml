@@ -1,5 +1,5 @@
 import { type EditorView } from "@codemirror/view";
-import { editorInfoField } from "obsidian";
+import { type App, editorInfoField } from "obsidian";
 import type { Diagram } from "./diagram";
 import { diagramToolbar } from "./diagram-toolbar";
 import { diagramBlocks } from "./diagram-blocks";
@@ -10,6 +10,7 @@ export class LiveMermaid {
 	private readonly observer = new MutationObserver(() => this.refresh());
 
 	constructor(
+		private readonly app: App,
 		private readonly editor: EditorView,
 		private readonly open: (diagram: Diagram) => Promise<void>,
 		private readonly getSettings: () => RockUmlSettings,
@@ -36,7 +37,7 @@ export class LiveMermaid {
 		for (const widget of Array.from(this.editor.contentDOM.querySelectorAll<HTMLElement>(".cm-embed-block.cm-lang-mermaid"))) {
 			const element = widget.querySelector<HTMLElement>(":scope > .mermaid");
 			if (element?.querySelector(":scope > svg") && !this.toolbars.has(element)) {
-				const toolbar = diagramToolbar(element, () => this.getDiagram(widget), this.open, this.getSettings);
+				const toolbar = diagramToolbar(this.app, element, () => this.getDiagram(widget), this.open, this.getSettings);
 				this.toolbars.set(element, toolbar);
 			}
 		}
@@ -50,6 +51,6 @@ export class LiveMermaid {
 		if (!block) {
 			throw new Error("The Mermaid source could not be found in this editor.");
 		}
-		return { language: "mermaid", source: block.source, number: block.number, noteName: file?.basename ?? "diagram" };
+		return { language: "mermaid", source: block.source, number: block.number, noteName: file?.basename ?? "diagram", sourcePath: file?.path };
 	}
 }

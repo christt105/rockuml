@@ -86,7 +86,7 @@ export class PlantUmlEmbed extends Component {
 			if (syntaxError) {
 				this.status.setText(plantUmlErrorText(error, this.file.path, line => start + line));
 			} else if (!container.querySelector(":scope > .rockuml-toolbar")) {
-				diagramToolbar(container, () => this.getDiagram(), () => this.open(this.file), this.getSettings, "plantuml");
+				diagramToolbar(this.app, container, () => this.getDiagram(), () => this.open(this.file), this.getSettings, "plantuml");
 			}
 		} catch (error) {
 			if (revision === this.revision) {
