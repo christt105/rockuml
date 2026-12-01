@@ -12,7 +12,7 @@ RockUML is an Obsidian plugin in development for viewing, navigating, and export
 
 Hover over a rendered Mermaid or PlantUML block, or tab to its toolbar. On touch devices the toolbar is always visible. Use it to open the diagram in a full-width tab, download SVG or PNG, or copy the diagram source. The same controls are available in note embeds.
 
-In the viewer, drag to pan and scroll to zoom around the pointer. The controls fit the diagram to the window, return it to actual size, or zoom in and out. PNG exports are available at 2×, 4×, and 8×. They use SVG text, so HTML formatting in labels can look different from the note.
+In the viewer, drag to pan and scroll to zoom around the pointer. The controls fit the diagram to the window, return it to actual size, or zoom in and out. PNG exports are available at 2×, 4×, and 8×. They use SVG text, so HTML formatting in labels can look different from the note. A PNG can have at most 1000 megapixels (1 billion pixels). Scales above that limit are disabled in the menu and show the resulting size; choose a lower scale or export SVG instead. Large PNGs show their progress in the notice, which has a **Cancel** button that stops the export without downloading anything.
 
 In RockUML settings, choose **Export theme** and **Export background** for SVG and PNG. The defaults are **As in the note** and **Solid**, which uses the note background color. Choose **Light** with **Solid** for a white background and the light Mermaid palette. **Light** and **Dark** override the Mermaid theme set in the diagram's frontmatter or init directives. Custom styles and theme variables in the diagram still apply.
 

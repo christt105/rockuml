@@ -9,7 +9,9 @@ import { renderMermaid } from "./mermaid-render";
 import { darkPlantUmlSource, isDarkExport } from "./plantuml-export-theme";
 import { plantUmlExportSvg } from "./plantuml-svg";
 import type { PlantUmlExportRender } from "./plantuml-export-render";
-import { pngScales } from "./png-scale";
+import { pngProgressNotice } from "./png-progress-notice";
+import { pngFitsBudget, pngScaleLabel, pngScales, pngSize } from "./png-scale";
+import { svgSize } from "./svg-size";
 import type { RockUmlSettings } from "./settings/rockuml-settings";
 
 export function diagramToolbar(
@@ -87,23 +89,43 @@ export function diagramToolbar(
 	button("Export PNG", "image", control => {
 		const box = control.getBoundingClientRect();
 		const menu = new Menu();
+		const diagramSize = (() => {
+			try {
+				return svgSize(getSvg());
+			} catch {
+				return undefined;
+			}
+		})();
 		for (const scale of pngScales) {
-			menu.addItem(item => item.setTitle(`Export PNG at ${scale}×`).onClick(() => {
-				run(async ({ source, noteName, number }) => {
-					const settings = getSettings();
-					const index = view?.showNumber() === false ? undefined : number;
-					const progress = new Notice("Preparing PNG…", 0);
-					control.disabled = true;
-					try {
-						const svg = await exportSvg(source, settings, "png");
-						const blob = await pngBlob(svg, scale, doc.body, backgroundColor(settings));
-						downloadBlob(blob, pngExportFileName(noteName, index, scale), doc);
-					} finally {
-						progress.hide();
-						control.disabled = false;
-					}
-				});
-			}));
+			const fits = !diagramSize || pngFitsBudget(pngSize(diagramSize, scale));
+			menu.addItem(item => item
+				.setTitle(diagramSize ? pngScaleLabel(diagramSize, scale) : `Export PNG at ${scale}×`)
+				.setDisabled(!fits)
+				.onClick(() => {
+					run(async ({ source, noteName, number }) => {
+						const settings = getSettings();
+						const index = view?.showNumber() === false ? undefined : number;
+						const progress = pngProgressNotice();
+						control.disabled = true;
+						try {
+							const svg = await exportSvg(source, settings, "png");
+							const blob = await pngBlob(svg, scale, doc.body, backgroundColor(settings), {
+								signal: progress.signal,
+								onProgress: progress.update,
+							});
+							downloadBlob(blob, pngExportFileName(noteName, index, scale), doc);
+						} catch (error) {
+							if (progress.signal.aborted) {
+								new Notice("PNG export cancelled.");
+								return;
+							}
+							throw error;
+						} finally {
+							progress.close();
+							control.disabled = false;
+						}
+					});
+				}));
 		}
 		menu.showAtPosition({ x: box.left, y: box.bottom }, doc);
 	});
