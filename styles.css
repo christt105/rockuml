@@ -159,3 +159,7 @@
 .rockuml-file-view [hidden] {
 	display: none;
 }
+
+.rockuml-notice-button {
+	margin-left: var(--size-4-2);
+}
