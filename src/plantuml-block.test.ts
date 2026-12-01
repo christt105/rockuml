@@ -47,6 +47,7 @@ vi.mock("obsidian", () => {
 		Scope: class { register() {} },
 		ItemView: class extends Component {
 			contentEl = host().element;
+			containerEl = { querySelector: () => null };
 			app = { vault };
 			setState() { return Promise.resolve(); }
 		},
