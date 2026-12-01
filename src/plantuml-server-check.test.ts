@@ -5,7 +5,7 @@ import { checkPlantUmlServer } from "./plantuml-server-check";
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("obsidian", () => ({ requestUrl: request }));
 vi.mock("./plantuml-svg", () => ({
-	parsePlantUmlSvg: (text: string) => text === "svg" ? { ownerDocument: { childNodes: [] } } : undefined,
+	parsePlantUmlSvg: (text: string) => text === "svg" ? { ownerDocument: { childNodes: [] }, childNodes: [] } : undefined,
 	sanitizePlantUmlSvg: () => ({ querySelectorAll: () => [] }),
 }));
 

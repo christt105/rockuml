@@ -5,10 +5,11 @@ const testDiagram = "@startuml\nclass A\nclass B\nA --> B\n@enduml";
 const missingGraphviz = /^(?:Cannot find Graphviz\b|No dot executable found\b|Dot executable does not exist\b)/i;
 
 function getPlantUmlVersion(root: Element): string | undefined {
-	for (const node of Array.from(root.ownerDocument.childNodes)) {
+	const nodes = [...Array.from(root.ownerDocument.childNodes), ...Array.from(root.childNodes)];
+	for (const node of nodes) {
 		if (node.nodeType === node.PROCESSING_INSTRUCTION_NODE && node.nodeName === "plantuml") {
 			const version = node.nodeValue?.trim();
-			if (version && /^\d+\.\d+\.\d+(?:[-+][\w.-]+)?$/.test(version)) {
+			if (version && /^\d+\.\d+\.\d+(?:beta\d+|[-+][\w.-]+)?$/.test(version)) {
 				return version;
 			}
 		}

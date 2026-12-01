@@ -90,6 +90,7 @@ async function checkInBrowser(
 		const graphvizMessage = "could not find Graphviz. Sequence diagrams work, but class diagrams fail.";
 		const cases = [
 			[200, `<?plantuml 1.2026.10?>${classSvg}`, "PlantUML 1.2026.10 rendered a class diagram."],
+			[200, classSvg.replace("><text>", "><?plantuml 1.2026.11beta1?><text>"), "PlantUML 1.2026.11beta1 rendered a class diagram."],
 			[200, classSvg, "PlantUML rendered a class diagram."],
 			[200, `<?plantuml unknown?>${classSvg}`, "PlantUML rendered a class diagram."],
 			[200, graphvizError.replace("Dot executable does not exist", ""), `PlantUML 1.2026.10 ${graphvizMessage}`],
