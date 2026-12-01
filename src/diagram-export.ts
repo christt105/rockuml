@@ -10,8 +10,8 @@ export function svgBlob(svg: SVGSVGElement, fontSource: Element, background?: st
 	}
 	if (background) {
 		const { x, y, width, height } = svg.viewBox.baseVal;
-		const rect = copy.createSvg("rect", { attr: { x, y, width, height } });
-		rect.setCssProps({ fill: background, stroke: "none" });
+		const rect = copy.createSvg("rect", { attr: { x, y, width, height, stroke: "none" } });
+		rect.setCssProps({ fill: background });
 		copy.prepend(rect);
 	}
 	return new Blob([new XMLSerializer().serializeToString(copy)], { type: "image/svg+xml;charset=utf-8" });
