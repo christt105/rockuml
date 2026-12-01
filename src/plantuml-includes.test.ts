@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, it, vi } from "vitest";
-import { expandPlantUmlIncludes } from "./plantuml-includes";
+import { expandPlantUmlIncludes, expandPlantUmlIncludesWithOrigins } from "./plantuml-includes";
 
 const sourcePath = "design/diagrams/architecture.puml";
 const library = "design/diagrams/library.puml";
@@ -137,4 +137,44 @@ it("keeps server includes, comments, and same-file subpart lookups intact", asyn
 	const read = readFiles({});
 	await expect(expandPlantUmlIncludes(source, sourcePath, read)).resolves.toBe(source);
 	expect(read).not.toHaveBeenCalled();
+});
+
+it("maps every expanded line back to its file and line", async () => {
+	const read = readFiles({
+		[library]: `' header\n@startuml\nclass First\n!include nested.iuml\nclass Last\n@enduml\n@startuml(id=second)\nclass Second\n@enduml`,
+		"design/diagrams/nested.iuml": "class Nested1\nclass Nested2",
+	});
+	const source = "@startuml\nclass Own\n!include library.puml\n!include library.puml!second\nclass End\n@enduml";
+	const { text, origins } = await expandPlantUmlIncludesWithOrigins(source, sourcePath, read);
+	expect(text.split("\n")).toEqual([
+		"@startuml", "class Own", "class First", "class Nested1", "class Nested2", "class Last", "class Second", "class End", "@enduml",
+	]);
+	expect(origins).toEqual([
+		{ path: sourcePath, line: 1 },
+		{ path: sourcePath, line: 2 },
+		{ path: library, line: 3 },
+		{ path: "design/diagrams/nested.iuml", line: 1 },
+		{ path: "design/diagrams/nested.iuml", line: 2 },
+		{ path: library, line: 5 },
+		{ path: library, line: 8 },
+		{ path: sourcePath, line: 5 },
+		{ path: sourcePath, line: 6 },
+	]);
+});
+
+it("maps subparts and files without diagram markers and skips deduplicated includes", async () => {
+	const read = readFiles({
+		[library]: "!startsub BASIC\nclass A\n!endsub\n\n!startsub OTHER\nclass B\n!endsub\n!startsub BASIC\nclass C\n!endsub",
+		"design/diagrams/plain.iuml": "class P1\nclass P2",
+	});
+	const source = "!includesub library.puml!BASIC\n!include plain.iuml\n!include plain.iuml\nclass Own";
+	const { text, origins } = await expandPlantUmlIncludesWithOrigins(source, sourcePath, read);
+	expect(text.split("\n")).toEqual(["class A", "class C", "class P1", "class P2", "class Own"]);
+	expect(origins).toEqual([
+		{ path: library, line: 2 },
+		{ path: library, line: 9 },
+		{ path: "design/diagrams/plain.iuml", line: 1 },
+		{ path: "design/diagrams/plain.iuml", line: 2 },
+		{ path: sourcePath, line: 4 },
+	]);
 });

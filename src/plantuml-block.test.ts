@@ -139,3 +139,21 @@ it("shows include read errors in the note without sending a partial render", asy
 	expect(status.hidden).toBe(false);
 	expect(request).not.toHaveBeenCalled();
 });
+
+it("shows the server message with the note line, or the included file", async () => {
+	const lines = (headers: Record<string, string>, section: unknown) => {
+		request.mockResolvedValueOnce({ status: 400, text: "svg", headers });
+		const { element, status } = host();
+		const block = new PlantUmlBlock(
+			element as unknown as HTMLElement, { sourcePath, getSectionInfo: () => section } as unknown as MarkdownPostProcessorContext,
+			{ vault } as unknown as App, "@startuml\nclass A\nbad\n@enduml", new PlantUmlRenderer(), vi.fn(), getSettings,
+		);
+		block.onload();
+		return status;
+	};
+	const own = lines({ "x-plantuml-diagram-error": "Bad name", "x-plantuml-diagram-error-line": "2" }, { lineStart: 10 });
+	await vi.waitFor(() => expect(own.setText).toHaveBeenCalledWith("Syntax error at line 14: Bad name"));
+	read.mockResolvedValue("x");
+	const plain = lines({}, { lineStart: 10 });
+	await vi.waitFor(() => expect(plain.setText).toHaveBeenCalledWith("The diagram contains a syntax error."));
+});

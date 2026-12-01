@@ -2,6 +2,7 @@ import { Component, type App, type TFile } from "obsidian";
 import type { Diagram } from "./diagram";
 import { diagramToolbar } from "./diagram-toolbar";
 import { selectPlantUmlDiagram } from "./plantuml-embed-target";
+import { plantUmlErrorText } from "./plantuml-error-text";
 import type { PlantUmlRenderer } from "./plantuml-renderer";
 import type { RockUmlSettings } from "./settings/rockuml-settings";
 import { svgSize } from "./svg-size";
@@ -66,7 +67,8 @@ export class PlantUmlEmbed extends Component {
 			}
 			this.source = selection.source;
 			this.number = selection.number;
-			const { svg, syntaxError } = await this.renderer.render(
+			const start = selection.start;
+			const { svg, syntaxError, error } = await this.renderer.render(
 				selection.source, this.getSettings().plantUmlServerUrl, container.ownerDocument,
 				source => this.includes.expand(source, this.file.path),
 			);
@@ -82,7 +84,7 @@ export class PlantUmlEmbed extends Component {
 			}
 			this.status.hidden = !syntaxError;
 			if (syntaxError) {
-				this.status.setText("The diagram contains a syntax error.");
+				this.status.setText(plantUmlErrorText(error, this.file.path, line => start + line));
 			} else if (!container.querySelector(":scope > .rockuml-toolbar")) {
 				diagramToolbar(container, () => this.getDiagram(), () => this.open(this.file), this.getSettings, "plantuml");
 			}

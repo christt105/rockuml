@@ -5,6 +5,8 @@ import { diagramFromState } from "./diagram-view-state";
 import { diagramViewTitle } from "./diagram-view-title";
 import { registerSearchKeys } from "./search-keys";
 import { renderMermaid } from "./mermaid-render";
+import type { PlantUmlError } from "./plantuml-error";
+import { plantUmlErrorText } from "./plantuml-error-text";
 import type { PlantUmlRenderer } from "./plantuml-renderer";
 import type { RockUmlSettings } from "./settings/rockuml-settings";
 import { VaultPlantUmlIncludes } from "./vault-plantuml-includes";
@@ -80,14 +82,14 @@ export class DiagramView extends ItemView {
 		}
 		const revision = ++this.revision;
 		try {
-			const { svg, syntaxError } = await this.render(diagram);
+			const { svg, syntaxError, error } = await this.render(diagram);
 			if (revision !== this.revision) {
 				return;
 			}
 			if (!syntaxError || !this.canvas.svg) {
 				this.canvas.show(svg, diagram.language, true);
 			}
-			this.canvas.setStatus(syntaxError ? "The diagram contains a syntax error." : "");
+			this.canvas.setStatus(syntaxError ? plantUmlErrorText(error, diagram.sourcePath ?? "", () => undefined) : "");
 		} catch (error) {
 			if (revision === this.revision) {
 				this.canvas.setStatus(error instanceof Error ? error.message : "RockUML could not render this diagram.");
@@ -95,7 +97,7 @@ export class DiagramView extends ItemView {
 		}
 	}
 
-	private async render(diagram: Diagram): Promise<{ svg: SVGSVGElement; syntaxError?: boolean }> {
+	private async render(diagram: Diagram): Promise<{ svg: SVGSVGElement; syntaxError?: boolean; error?: PlantUmlError }> {
 		if (diagram.language === "mermaid") {
 			return { svg: await renderMermaid(diagram.source, this.contentEl) };
 		}

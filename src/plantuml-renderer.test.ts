@@ -86,13 +86,49 @@ it("validates the server URL before reading local includes", async () => {
 	expect(request).not.toHaveBeenCalled();
 });
 
+const expanded = (text: string, origins: { path: string; line: number }[]) => () => Promise.resolve({ text, origins });
+
+it("returns the server message and maps its line to the file that declared it", async () => {
+	const text = "@startuml\nclass A\nclass B\nbad\n@enduml";
+	const origins = [1, 2, 3, 4, 5].map(line => ({ path: line === 4 ? "types.iuml" : "main.puml", line: line === 4 ? 9 : line }));
+	request.mockResolvedValueOnce({ status: 400, text: "svg", headers: { "X-PlantUML-Diagram-Error": " Bad name ", "x-plantuml-diagram-error-line": "3" } });
+	const renderer = new PlantUmlRenderer();
+	const result = await renderer.render("ignored", server, doc, expanded(text, origins));
+	expect(result.error).toEqual({ message: "Bad name", location: { path: "types.iuml", line: 9 } });
+	const again = await renderer.render("ignored", server, doc, expanded(text, origins.map(origin => ({ ...origin, path: "moved.puml" }))));
+	expect(request).toHaveBeenCalledOnce();
+	expect(again.error?.location).toEqual({ path: "moved.puml", line: 9 });
+});
+
+it("reports a message without a usable line", async () => {
+	request.mockResolvedValueOnce({ status: 400, text: "svg", headers: { "x-plantuml-diagram-error": "Bad name", "x-plantuml-diagram-error-line": "soon" } });
+	await expect(new PlantUmlRenderer().render(source, server, doc)).resolves.toMatchObject({ error: { message: "Bad name", location: undefined } });
+});
+
+it.each([undefined, {}, { "x-plantuml-diagram-description": "(Error)" }])("returns no error details without the headers (%j)", async headers => {
+	request.mockResolvedValueOnce({ status: 400, text: "svg", headers });
+	await expect(new PlantUmlRenderer().render(source, server, doc)).resolves.toMatchObject({ syntaxError: true, error: undefined });
+});
+
+it("ignores the error headers of a successful response", async () => {
+	request.mockResolvedValueOnce({ status: 200, text: "svg", headers: { "x-plantuml-diagram-error": "Bad name" } });
+	await expect(new PlantUmlRenderer().render(source, server, doc)).resolves.toMatchObject({ syntaxError: false, error: undefined });
+});
+
 it("applies the transform after expanding includes and caches the transformed source", async () => {
 	const renderer = new PlantUmlRenderer();
-	const expand = (text: string) => Promise.resolve(`${text}\nexpanded`);
+	const expand = (text: string) => Promise.resolve({ text: `${text}\nexpanded`, origins: [] });
 	const transform = (text: string) => `${text}\nthemed`;
 	await renderer.render(source, server, doc, expand, transform);
 	await renderer.render(source, server, doc, expand, transform);
 	expect(request).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ body: `${source}\nexpanded\nthemed` }));
 	await renderer.render(source, server, doc, expand);
 	expect(request).toHaveBeenCalledTimes(2);
+});
+
+it("does not map error lines when the transform changed the text", async () => {
+	request.mockResolvedValueOnce({ status: 400, text: "svg", headers: { "x-plantuml-diagram-error": "Bad name", "x-plantuml-diagram-error-line": "1" } });
+	const origins = [{ path: "a.puml", line: 1 }, { path: "a.puml", line: 2 }];
+	const result = await new PlantUmlRenderer().render("x", server, doc, () => Promise.resolve({ text: "@startuml\nbad", origins }), text => `${text}\n!theme`);
+	expect(result.error).toEqual({ message: "Bad name", location: undefined });
 });

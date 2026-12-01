@@ -17,12 +17,12 @@ it("ignores other files", () => {
 });
 
 it("selects the first diagram by default", () => {
-	expect(selectPlantUmlDiagram(file, "")).toEqual({ source: "@startuml(id=first)\nA -> B\n@enduml", number: 1 });
+	expect(selectPlantUmlDiagram(file, "")).toEqual({ source: "@startuml(id=first)\nA -> B\n@enduml", number: 1, start: 0 });
 });
 
 it("selects by position and by id", () => {
-	expect(selectPlantUmlDiagram(file, "2")).toMatchObject({ number: 2, source: expect.stringContaining("C -> D") as string });
-	expect(selectPlantUmlDiagram(file, "second")).toMatchObject({ number: 2 });
+	expect(selectPlantUmlDiagram(file, "2")).toMatchObject({ number: 2, start: 3, source: expect.stringContaining("C -> D") as string });
+	expect(selectPlantUmlDiagram(file, "second")).toMatchObject({ number: 2, start: 3 });
 });
 
 it("reports a missing diagram", () => {
@@ -32,6 +32,6 @@ it("reports a missing diagram", () => {
 });
 
 it("wraps a file without @startuml", () => {
-	expect(selectPlantUmlDiagram("A -> B", "")).toEqual({ source: "@startuml\nA -> B\n@enduml", number: 1 });
+	expect(selectPlantUmlDiagram("A -> B", "")).toEqual({ source: "@startuml\nA -> B\n@enduml", number: 1, start: -1 });
 	expect(selectPlantUmlDiagram("A -> B", "2")).toHaveProperty("error");
 });

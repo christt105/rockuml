@@ -14,7 +14,11 @@ function element() {
 		value: "",
 		hidden: false,
 		focused: false,
-		win: { setTimeout, clearTimeout },
+		win: { setTimeout, clearTimeout, getComputedStyle: () => ({ lineHeight: "20px" }) },
+		clientHeight: 100,
+		scrollTop: 0,
+		focus: vi.fn(),
+		setSelectionRange: vi.fn(),
 		ownerDocument: {},
 		buttons: new Map<string, EventTarget>(),
 		attributes: new Map<string, string>(),
@@ -213,4 +217,35 @@ it("refreshes the file preview when an included file is modified and caches the 
 	await vi.advanceTimersByTimeAsync(0);
 	expect(request).toHaveBeenCalledTimes(2);
 	expect(request).toHaveBeenLastCalledWith(expect.objectContaining({ body: "@startuml\nclass Updated\n@enduml" }));
+});
+
+it("shows the server message with the line in the file and jumps to it from the status", async () => {
+	const header = (line: string) => ({ "x-plantuml-diagram-error": "Bad name", "x-plantuml-diagram-error-line": line });
+	request.mockResolvedValueOnce({ status: 400, text: "svg", headers: header("2") });
+	const { view, editor } = await open("' note\n@startuml\nclass A\nbad\n@enduml");
+	expect(setStatus).toHaveBeenCalledWith("Syntax error at line 4: Bad name");
+	expect(view["jumpButton"].hidden).toBe(false);
+	expect(setStatus).toHaveBeenLastCalledWith("Go to line 4");
+	editor.value = "' note\n@startuml\nclass A\nbad\n@enduml";
+	view["jumpButton"].dispatchEvent(new Event("click"));
+	expect(view.getState()).toMatchObject({ mode: "split" });
+	expect(editor.hidden).toBe(false);
+	expect(editor.focus).toHaveBeenCalledOnce();
+	expect(editor.setSelectionRange).toHaveBeenCalledExactlyOnceWith(25, 28);
+	expect(editor.scrollTop).toBe(10);
+});
+
+it("names the included file and offers no jump when the error is outside the open file", async () => {
+	read.mockResolvedValue("class A\nbad");
+	request.mockResolvedValueOnce({ status: 400, text: "svg", headers: { "x-plantuml-diagram-error": "Bad name", "x-plantuml-diagram-error-line": "2" } });
+	const { view } = await open("@startuml\n!include types.iuml\n@enduml");
+	expect(setStatus).toHaveBeenLastCalledWith("Syntax error at diagrams/types.iuml:2: Bad name");
+	expect(view["jumpButton"].hidden).toBe(true);
+});
+
+it("keeps the plain message and no jump when the server sends no error headers", async () => {
+	request.mockResolvedValueOnce({ status: 400, text: "svg" });
+	const { view } = await open(first);
+	expect(setStatus).toHaveBeenLastCalledWith("The diagram contains a syntax error.");
+	expect(view["jumpButton"].hidden).toBe(true);
 });

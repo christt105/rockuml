@@ -5,7 +5,7 @@ export interface PlantUmlEmbedTarget {
 	subpath: string;
 }
 
-export type PlantUmlSelection = { source: string; number: number } | { error: string };
+export type PlantUmlSelection = { source: string; number: number; start: number } | { error: string };
 
 /**
  * Splits an embed `src` such as `folder/x.puml#2` into the link path and the subpath.
@@ -27,17 +27,17 @@ export function parsePlantUmlEmbed(src: string, extensions: readonly string[]): 
  */
 export function selectPlantUmlDiagram(text: string, subpath: string): PlantUmlSelection {
 	const named = plantUmlDiagrams(text);
-	const { diagrams } = plantUmlFileDiagrams(text);
+	const { diagrams, starts } = plantUmlFileDiagrams(text);
 	if (!subpath) {
-		return { source: diagrams[0], number: 1 };
+		return { source: diagrams[0], number: 1, start: starts[0] };
 	}
 	if (/^\d+$/.test(subpath)) {
 		const number = Number(subpath);
 		const source = diagrams[number - 1];
 		return source === undefined
 			? { error: `Diagram ${subpath} not found. The file has ${diagrams.length} ${diagrams.length === 1 ? "diagram" : "diagrams"}.` }
-			: { source, number };
+			: { source, number, start: starts[number - 1] };
 	}
 	const index = named.findIndex(diagram => diagram.id === subpath);
-	return index < 0 ? { error: `No diagram with id "${subpath}" found.` } : { source: named[index].source, number: index + 1 };
+	return index < 0 ? { error: `No diagram with id "${subpath}" found.` } : { source: named[index].source, number: index + 1, start: named[index].line };
 }
