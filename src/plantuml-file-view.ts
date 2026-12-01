@@ -1,10 +1,11 @@
-import { TextFileView, type ViewStateResult, type WorkspaceLeaf } from "obsidian";
+import { Scope, TextFileView, type ViewStateResult, type WorkspaceLeaf } from "obsidian";
 import { createControlGroup } from "./control-group";
 import { DiagramCanvas } from "./diagram-canvas";
 import { diagramToolbar } from "./diagram-toolbar";
 import { plantUmlFileDiagrams } from "./plantuml-diagrams";
 import type { PlantUmlRenderer } from "./plantuml-renderer";
 import type { RockUmlSettings } from "./settings/rockuml-settings";
+import { registerSearchKeys } from "./search-keys";
 import { VaultPlantUmlIncludes } from "./vault-plantuml-includes";
 
 export const plantUmlFileViewType = "rockuml-plantuml-file";
@@ -84,6 +85,8 @@ export class PlantUmlFileView extends TextFileView {
 		this.editor = panes.createEl("textarea", { cls: "rockuml-file-source", attr: { "aria-label": "Diagram source", spellcheck: "false" } });
 		this.preview = panes.createDiv("rockuml-file-preview");
 		this.canvas = this.addChild(new DiagramCanvas(this.preview));
+		this.scope = new Scope(this.app.scope);
+		registerSearchKeys(this.scope, () => this.canvas, () => this.editor.contains(this.editor.ownerDocument.activeElement));
 		this.includes = this.addChild(new VaultPlantUmlIncludes(this.app.vault, () => {
 			if (this.timer === undefined) {
 				this.scheduleRender();

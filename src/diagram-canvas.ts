@@ -43,19 +43,6 @@ export class DiagramCanvas extends Component {
 			focus: rect => this.focusRect(rect),
 			restoreFocus: () => this.viewport.focus(),
 		}));
-		this.registerDomEvent(host, "keydown", event => {
-			if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "f") {
-				event.preventDefault();
-				event.stopPropagation();
-				if (this.size) {
-					this.search.open();
-				}
-			} else if (event.key === "Escape" && this.search.isOpen) {
-				event.preventDefault();
-				event.stopPropagation();
-				this.search.close();
-			}
-		});
 		this.registerDomEvent(this.stage, "transitionend", () => this.stage.removeClass("is-animated"));
 		this.registerDomEvent(this.viewport, "wheel", event => {
 			this.stage.removeClass("is-animated");
@@ -91,6 +78,20 @@ export class DiagramCanvas extends Component {
 				this.viewport.removeClass("is-dragging");
 			}
 		});
+	}
+
+	openSearch(): void {
+		if (this.size) {
+			this.search.open();
+		}
+	}
+
+	closeSearch(): boolean {
+		if (!this.search.isOpen) {
+			return false;
+		}
+		this.search.close();
+		return true;
 	}
 
 	resize(): void {
