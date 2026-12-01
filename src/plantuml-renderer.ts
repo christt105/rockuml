@@ -76,11 +76,19 @@ export async function loadDiagram(endpoint: string, source: string, signal?: Abo
 export class PlantUmlRenderer {
 	private readonly cache = new Map<string, { source: string; response: ReturnType<typeof loadDiagram> }>();
 
-	async render(source: string, serverUrl: string, doc: Document, expand?: (source: string) => Promise<ExpandedPlantUml>) {
+	async render(
+		source: string, serverUrl: string, doc: Document, expand?: (source: string) => Promise<ExpandedPlantUml>, transform?: (source: string) => string,
+	) {
 		const endpoint = svgEndpoint(serverUrl);
 		let origins: ExpandedPlantUml["origins"] | undefined;
 		if (expand) {
 			({ text: source, origins } = await expand(source));
+		}
+		let mappable = true;
+		if (transform) {
+			const transformed = transform(source);
+			mappable = transformed === source;
+			source = transformed;
 		}
 		const key = `${endpoint}:${hashSource(source)}`;
 		let entry = this.cache.get(key);
@@ -99,7 +107,7 @@ export class PlantUmlRenderer {
 			const { root, syntaxError, error } = await entry.response;
 			let described: PlantUmlError | undefined;
 			if (error) {
-				const location = error.line === undefined ? undefined : locatePlantUmlError(source, error.line, origins);
+				const location = error.line === undefined || !mappable ? undefined : locatePlantUmlError(source, error.line, origins);
 				described = { message: error.message, location };
 			}
 			return { svg: sanitizePlantUmlSvg(root, doc), syntaxError, error: described };

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { boundedScale, fitDiagram, pan, similarDiagramSize, zoomAt } from "./pan-zoom";
+import { boundedScale, centerOnRect, fitDiagram, pan, similarDiagramSize, zoomAt } from "./pan-zoom";
 
 it("keeps the diagram point below the cursor fixed when zooming", () => {
 	const transform = { x: 10, y: -10, scale: 0.5 };
@@ -35,4 +35,20 @@ it("keeps the existing position when both SVG dimensions change by at most ten p
 	expect(similarDiagramSize(previous, { width: 110, height: 180 })).toBe(true);
 	expect(similarDiagramSize(previous, { width: 111, height: 200 })).toBe(false);
 	expect(similarDiagramSize(previous, { width: 100, height: 179 })).toBe(false);
+});
+
+it("centers a small label and zooms to a readable size", () => {
+	const target = centerOnRect({ width: 800, height: 600 }, { x: 1000, y: 500, width: 80, height: 8 }, { x: 0, y: 0, scale: 0.01 }, 0.01);
+	expect(target.scale).toBe(2);
+	expect(target.x + (1000 + 40) * target.scale).toBeCloseTo(400);
+	expect(target.y + (500 + 4) * target.scale).toBeCloseTo(300);
+});
+
+it("never zooms out when already closer than the readable size", () => {
+	expect(centerOnRect({ width: 800, height: 600 }, { x: 0, y: 0, width: 80, height: 8 }, { x: 0, y: 0, scale: 5 }, 0.01).scale).toBe(5);
+});
+
+it("keeps a long label inside the viewport and caps the zoom", () => {
+	expect(centerOnRect({ width: 800, height: 600 }, { x: 0, y: 0, width: 1440, height: 8 }, { x: 0, y: 0, scale: 0.01 }, 0.01).scale).toBe(0.5);
+	expect(centerOnRect({ width: 800, height: 600 }, { x: 0, y: 0, width: 1, height: 0.1 }, { x: 0, y: 0, scale: 1 }, 0.01).scale).toBe(16);
 });

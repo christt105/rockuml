@@ -1,4 +1,4 @@
-import { TextFileView, type ViewStateResult, type WorkspaceLeaf } from "obsidian";
+import { Scope, TextFileView, type ViewStateResult, type WorkspaceLeaf } from "obsidian";
 import { createControlGroup } from "./control-group";
 import { DiagramCanvas } from "./diagram-canvas";
 import { diagramToolbar } from "./diagram-toolbar";
@@ -6,6 +6,7 @@ import { plantUmlFileDiagrams } from "./plantuml-diagrams";
 import { plantUmlErrorText } from "./plantuml-error-text";
 import type { PlantUmlRenderer } from "./plantuml-renderer";
 import type { RockUmlSettings } from "./settings/rockuml-settings";
+import { registerSearchKeys } from "./search-keys";
 import { VaultPlantUmlIncludes } from "./vault-plantuml-includes";
 
 export const plantUmlFileViewType = "rockuml-plantuml-file";
@@ -97,6 +98,8 @@ export class PlantUmlFileView extends TextFileView {
 		this.editor = panes.createEl("textarea", { cls: "rockuml-file-source", attr: { "aria-label": "Diagram source", spellcheck: "false" } });
 		this.preview = panes.createDiv("rockuml-file-preview");
 		this.canvas = this.addChild(new DiagramCanvas(this.preview));
+		this.scope = new Scope(this.app.scope);
+		registerSearchKeys(this.scope, () => this.canvas, () => this.editor.contains(this.editor.ownerDocument.activeElement));
 		this.includes = this.addChild(new VaultPlantUmlIncludes(this.app.vault, () => {
 			if (this.timer === undefined) {
 				this.scheduleRender();
@@ -110,6 +113,15 @@ export class PlantUmlFileView extends TextFileView {
 		}), undefined, this.getSettings, "plantuml", {
 			svg: () => this.canvas.svg,
 			showNumber: () => this.diagrams.length > 1,
+		}, transform => {
+			const path = this.file?.path;
+			if (!path) {
+				throw new Error("The diagram is no longer available.");
+			}
+			return this.renderer.render(
+				this.diagrams[this.index], this.getSettings().plantUmlServerUrl, this.contentEl.ownerDocument,
+				source => this.includes.expand(source, path), transform,
+			);
 		});
 		this.registerDomEvent(this.editor, "input", () => {
 			this.edited = true;

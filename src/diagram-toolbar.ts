@@ -6,8 +6,12 @@ import { exportBackgroundColor } from "./export-background";
 import { pngExportFileName, svgExportFileName } from "./export-file-name";
 import { mermaidExportSource } from "./mermaid-export-source";
 import { renderMermaid } from "./mermaid-render";
+import { darkPlantUmlSource, isDarkExport } from "./plantuml-export-theme";
 import { plantUmlExportSvg } from "./plantuml-svg";
-import { pngScales } from "./png-scale";
+import type { PlantUmlExportRender } from "./plantuml-export-render";
+import { pngProgressNotice } from "./png-progress-notice";
+import { pngFitsBudget, pngScaleLabel, pngScales, pngSize } from "./png-scale";
+import { svgSize } from "./svg-size";
 import type { RockUmlSettings } from "./settings/rockuml-settings";
 
 export function diagramToolbar(
@@ -17,6 +21,7 @@ export function diagramToolbar(
 	getSettings: () => RockUmlSettings,
 	language: DiagramLanguage = "mermaid",
 	view?: { svg: () => SVGSVGElement | undefined; showNumber: () => boolean },
+	renderPlantUml?: PlantUmlExportRender,
 ): HTMLElement {
 	element.querySelector(":scope > .rockuml-toolbar")?.remove();
 	const label = language === "mermaid" ? "Mermaid" : "PlantUML";
@@ -41,9 +46,20 @@ export function diagramToolbar(
 		}
 		return svg;
 	};
+	const exportPlantUmlSvg = async (settings: RockUmlSettings) => {
+		const noteIsDark = doc.body.hasClass("theme-dark");
+		if (renderPlantUml && isDarkExport(settings.exportTheme, noteIsDark)) {
+			const themed = await renderPlantUml(darkPlantUmlSource).catch(() => undefined);
+			if (themed && !themed.syntaxError) {
+				return themed.svg;
+			}
+			new Notice("The dark PlantUML theme could not be applied. Exported the diagram as displayed.");
+		}
+		return plantUmlExportSvg(getSvg());
+	};
 	const exportSvg = async (source: string, settings: RockUmlSettings, format: "svg" | "png") => {
 		if (language === "plantuml") {
-			return plantUmlExportSvg(getSvg());
+			return exportPlantUmlSvg(settings);
 		}
 		if (format === "svg" && settings.exportTheme === "note") {
 			return getSvg();
@@ -73,23 +89,43 @@ export function diagramToolbar(
 	button("Export PNG", "image", control => {
 		const box = control.getBoundingClientRect();
 		const menu = new Menu();
+		const diagramSize = (() => {
+			try {
+				return svgSize(getSvg());
+			} catch {
+				return undefined;
+			}
+		})();
 		for (const scale of pngScales) {
-			menu.addItem(item => item.setTitle(`Export PNG at ${scale}×`).onClick(() => {
-				run(async ({ source, noteName, number }) => {
-					const settings = getSettings();
-					const index = view?.showNumber() === false ? undefined : number;
-					const progress = new Notice("Preparing PNG…", 0);
-					control.disabled = true;
-					try {
-						const svg = await exportSvg(source, settings, "png");
-						const blob = await pngBlob(svg, scale, doc.body, backgroundColor(settings));
-						downloadBlob(blob, pngExportFileName(noteName, index, scale), doc);
-					} finally {
-						progress.hide();
-						control.disabled = false;
-					}
-				});
-			}));
+			const fits = !diagramSize || pngFitsBudget(pngSize(diagramSize, scale));
+			menu.addItem(item => item
+				.setTitle(diagramSize ? pngScaleLabel(diagramSize, scale) : `Export PNG at ${scale}×`)
+				.setDisabled(!fits)
+				.onClick(() => {
+					run(async ({ source, noteName, number }) => {
+						const settings = getSettings();
+						const index = view?.showNumber() === false ? undefined : number;
+						const progress = pngProgressNotice();
+						control.disabled = true;
+						try {
+							const svg = await exportSvg(source, settings, "png");
+							const blob = await pngBlob(svg, scale, doc.body, backgroundColor(settings), {
+								signal: progress.signal,
+								onProgress: progress.update,
+							});
+							downloadBlob(blob, pngExportFileName(noteName, index, scale), doc);
+						} catch (error) {
+							if (progress.signal.aborted) {
+								new Notice("PNG export cancelled.");
+								return;
+							}
+							throw error;
+						} finally {
+							progress.close();
+							control.disabled = false;
+						}
+					});
+				}));
 		}
 		menu.showAtPosition({ x: box.left, y: box.bottom }, doc);
 	});

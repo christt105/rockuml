@@ -1,4 +1,5 @@
 import type { Point } from "./point";
+import type { Rect } from "./rect";
 import type { Size } from "./size";
 import type { Transform } from "./transform";
 
@@ -36,4 +37,16 @@ export function boundedScale(scale: number, fitScale: number): number {
 export function similarDiagramSize(previous: Size, next: Size): boolean {
 	return Math.abs(next.width - previous.width) <= previous.width * 0.1
 		&& Math.abs(next.height - previous.height) <= previous.height * 0.1;
+}
+
+export function centerOnRect(viewport: Size, rect: Rect, current: Transform, fitScale: number, labelSize = 16): Transform {
+	const extent = rect.height > 0 ? rect.height : rect.width;
+	const readable = extent > 0 ? labelSize / extent : current.scale;
+	const fitting = rect.width > 0 ? (viewport.width * 0.9) / rect.width : readable;
+	const scale = boundedScale(Math.max(current.scale, Math.min(readable, fitting)), fitScale);
+	return {
+		x: viewport.width / 2 - (rect.x + rect.width / 2) * scale,
+		y: viewport.height / 2 - (rect.y + rect.height / 2) * scale,
+		scale,
+	};
 }

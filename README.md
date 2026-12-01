@@ -12,7 +12,11 @@ RockUML is an Obsidian plugin in development for viewing, navigating, and export
 
 Hover over a rendered Mermaid or PlantUML block, or tab to its toolbar. On touch devices the toolbar is always visible. Use it to open the diagram in a full-width tab, download SVG or PNG, or copy the diagram source. The same controls are available in note embeds.
 
-In the viewer, drag to pan and scroll to zoom around the pointer. The controls fit the diagram to the window, return it to actual size, or zoom in and out. PNG exports are available at 2×, 4×, and 8×. They use SVG text, so HTML formatting in labels can look different from the note.
+In the viewer, drag to pan and scroll to zoom around the pointer. The controls fit the diagram to the window, return it to actual size, or zoom in and out. PNG exports are available at 2×, 4×, and 8×. They use SVG text, so HTML formatting in labels can look different from the note. A PNG can have at most 1000 megapixels (1 billion pixels). Scales above that limit are disabled in the menu and show the resulting size; choose a lower scale or export SVG instead. Large PNGs show their progress in the notice, which has a **Cancel** button that stops the export without downloading anything.
+
+### Search in the viewer
+
+Press `Ctrl+F` (`Cmd+F` on macOS) while the diagram viewer tab is active (not while typing in the source editor of a `.puml` tab) to search its text, in Mermaid and PlantUML, in note viewers and `.puml` tabs. Matching is case-insensitive and finds all matches, which are highlighted with a count such as "2 of 7". Press `Enter` or `Shift+Enter`, or use the arrow buttons, to move to the next or previous match. Matches are visited from top to bottom, and the current match is centered and zoomed to a readable size, without zooming out if you are already closer. Press `Esc` or the close button to remove the highlights. The highlights are an overlay and never appear in SVG or PNG exports. Editing a `.puml` file in split mode re-runs the search after each render. The shortcut only applies inside the viewer, so it does not change Obsidian's own search.
 
 In RockUML settings, choose **Export theme** and **Export background** for SVG and PNG. The defaults are **As in the note** and **Solid**, which uses the note background color. Choose **Light** with **Solid** for a white background and the light Mermaid palette. **Light** and **Dark** override the Mermaid theme set in the diagram's frontmatter or init directives. Custom styles and theme variables in the diagram still apply.
 
@@ -29,13 +33,19 @@ Set **PlantUML server URL** in RockUML settings to the base address of your serv
 
 Use **Test connection** to check whether the server can render a class diagram. RockUML shows the PlantUML version when the server includes it and reports if Graphviz is missing.
 
-Put your diagram in a fenced `plantuml` block. The block displays syntax errors returned by the server, with the message and the line (for example `Syntax error at line 12: Bad name`). For PlantUML exports, **Export theme** selects the background color when **Export background** is **Solid**. Diagram colors come from the PlantUML render.
+Put your diagram in a fenced `plantuml` block. The block displays syntax errors returned by the server, with the message and the line (for example `Syntax error at line 12: Bad name`). For PlantUML exports, **Export theme** selects the background color when **Export background** is **Solid**. When the resolved theme is dark (**Dark**, or **As in the note** while Obsidian uses its dark theme), SVG and PNG exports ask the PlantUML server to render the diagram again with the built-in `cyborg-outline` theme, so lines and text stay readable on a dark background. **Light** exports and light notes keep PlantUML's default palette. A diagram that declares its own `!theme` is exported as written. If the server cannot apply the theme, RockUML shows a notice and exports the diagram as displayed. The diagram in the note and in the viewer never changes.
 
 ## Open PlantUML files
 
 RockUML opens `.puml`, `.plantuml`, `.pu`, and `.iuml` files in their own tabs. If another plugin already owns an extension, RockUML lists the affected extensions in a notice. Disable the PlantUML plugin or the other plugin that registered them, then reload RockUML to open those files here.
 
 Use **Diagram**, **Source**, or **Split** to switch modes. Source edits save automatically, and the preview keeps the last successful render if an edit has a syntax error. When the server reports a line in the open file, the status shows a **Go to line** button that switches to split mode and selects that line in the source. Use **Previous** and **Next** to browse files with multiple diagrams. The **New PlantUML diagram** command creates a starter file in the active file’s folder, or at the vault root when no file is active. The folder menu offers the same action for the selected folder.
+
+### Embed PlantUML files in notes
+
+`![[diagrams/classes.puml]]` renders the first diagram of the file in reading view, Live Preview, and embedded notes, with the same toolbar as a `plantuml` block. **Open in tab** opens the file in its own tab. The embed refreshes when the file or one of its local includes changes. An embed that cannot be resolved stays as Obsidian's default file embed.
+
+To choose a diagram in a file with several, add a subpath. `![[classes.puml#2]]` embeds the second diagram, counting `@startuml` blocks from 1. `![[classes.puml#overview]]` embeds the diagram declared as `@startuml(id=overview)`. A subpath that matches no diagram shows an error in place of the diagram.
 
 ### Local includes
 

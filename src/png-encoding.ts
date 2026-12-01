@@ -22,7 +22,8 @@ function chunk(type: string, data: Uint8Array): Uint8Array<ArrayBuffer> {
 	return bytes;
 }
 
-export async function encodePng(size: Size, scanlines: ReadableStream<Uint8Array<ArrayBuffer>>): Promise<Blob> {
+export async function encodePng(size: Size, scanlines: ReadableStream<Uint8Array<ArrayBuffer>>, signal?: AbortSignal): Promise<Blob> {
+	signal?.throwIfAborted();
 	const header = new Uint8Array(13);
 	const view = new DataView(header.buffer);
 	view.setUint32(0, size.width);
@@ -35,12 +36,19 @@ export async function encodePng(size: Size, scanlines: ReadableStream<Uint8Array
 		chunk("IHDR", header),
 	];
 	const compressed = scanlines.pipeThrough(new CompressionStream("deflate")).getReader();
-	for (;;) {
-		const { value, done } = await compressed.read();
-		if (done) {
-			break;
+	const cancel = () => void compressed.cancel(signal?.reason).catch(() => undefined);
+	signal?.addEventListener("abort", cancel, { once: true });
+	try {
+		for (;;) {
+			const { value, done } = await compressed.read();
+			signal?.throwIfAborted();
+			if (done) {
+				break;
+			}
+			parts.push(chunk("IDAT", value));
 		}
-		parts.push(chunk("IDAT", value));
+	} finally {
+		signal?.removeEventListener("abort", cancel);
 	}
 	parts.push(chunk("IEND", new Uint8Array()));
 	return new Blob(parts, { type: "image/png" });
