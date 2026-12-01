@@ -6,16 +6,20 @@ import { pathToFileURL } from "node:url";
 import process from "node:process";
 import { build } from "esbuild";
 import { expect, it } from "vitest";
+import type { checkPlantUmlServer } from "./plantuml-server-check";
 import type { parsePlantUmlSvg, plantUmlExportSvg, sanitizePlantUmlSvg } from "./plantuml-svg";
 
 const chrome = [process.env.CHROME_BIN, "/usr/bin/google-chrome", "/usr/bin/chromium"].find(path => path && existsSync(path));
 
-function checkInBrowser(
+async function checkInBrowser(
 	parse: typeof parsePlantUmlSvg,
 	sanitize: typeof sanitizePlantUmlSvg,
 	exportSvg: typeof plantUmlExportSvg,
 	sequence: string,
 	syntaxError: string,
+	graphvizError: string,
+	checkServer: typeof checkPlantUmlServer,
+	setResponse: (status: number, text: string) => void,
 ) {
 	function check(condition: unknown, message: string): asserts condition {
 		if (!condition) {
@@ -81,22 +85,56 @@ function checkInBrowser(
 		const error = clean(syntaxError);
 		document.body.append(error);
 		check(error.textContent?.includes("Syntax Error?") && error.viewBox.baseVal.width > 0, "The real PlantUML syntax error is missing");
+
+		const classSvg = '<svg xmlns="http://www.w3.org/2000/svg"><text>A</text><text>B</text><path d="M0 0 L10 10"/></svg>';
+		const graphvizMessage = "could not find Graphviz. Sequence diagrams work, but class diagrams fail.";
+		const cases = [
+			[200, `<?plantuml 1.2026.10?>${classSvg}`, "PlantUML 1.2026.10 rendered a class diagram."],
+			[200, classSvg, "PlantUML rendered a class diagram."],
+			[200, `<?plantuml unknown?>${classSvg}`, "PlantUML rendered a class diagram."],
+			[200, graphvizError.replace("Dot executable does not exist", ""), `PlantUML 1.2026.10 ${graphvizMessage}`],
+			[400, graphvizError.replace("Cannot find Graphviz. You should try", ""), `PlantUML 1.2026.10 ${graphvizMessage}`],
+			[400, graphvizError.replace("Cannot find Graphviz. You should try", "").replace("Dot executable does not exist", "No dot executable found"), `PlantUML 1.2026.10 ${graphvizMessage}`],
+			[400, classSvg, "PlantUML could not render the test diagram (HTTP 400)."],
+			[400, syntaxError, "PlantUML 1.2026.2 could not render the test diagram. Syntax Error? (Assumed diagram type: sequence)"],
+			[200, syntaxError, "PlantUML 1.2026.2 could not render the test diagram. Syntax Error? (Assumed diagram type: sequence)"],
+		] as const;
+		for (const [status, text, expected] of cases) {
+			setResponse(status, text);
+			const result = await checkServer("https://example.test/plantuml", document);
+			check(result === expected, `Unexpected server check result for HTTP ${status}: ${result}`);
+		}
 		document.body.dataset.result = "passed";
 	} catch (error) {
 		document.body.dataset.result = error instanceof Error ? error.message : String(error);
 	}
 }
 
-it.skipIf(!chrome && !process.env.CI)("preserves real PlantUML diagrams and strips active markup in Chromium", async () => {
+it.skipIf(!chrome && !process.env.CI)("sanitizes PlantUML diagrams and reads server check diagnostics in Chromium", async () => {
 	expect(chrome, "Set CHROME_BIN to run the SVG browser regression test").toBeDefined();
 	const sequence = readFileSync(new URL("./fixtures/sequence.svg", import.meta.url), "utf8");
 	const syntaxError = readFileSync(new URL("./fixtures/syntax-error.svg", import.meta.url), "utf8");
+	const graphvizError = readFileSync(new URL("./fixtures/graphviz-missing.svg", import.meta.url), "utf8");
 	const bundle = await build({
 		stdin: {
 			contents: `import { parsePlantUmlSvg, plantUmlExportSvg, sanitizePlantUmlSvg } from "./plantuml-svg";
-				(${checkInBrowser.toString()})(parsePlantUmlSvg, sanitizePlantUmlSvg, plantUmlExportSvg, ${JSON.stringify(sequence)}, ${JSON.stringify(syntaxError)});`,
+				import { checkPlantUmlServer } from "./plantuml-server-check";
+				import { setResponse } from "obsidian";
+				(${checkInBrowser.toString()})(parsePlantUmlSvg, sanitizePlantUmlSvg, plantUmlExportSvg,
+					${JSON.stringify(sequence)}, ${JSON.stringify(syntaxError)}, ${JSON.stringify(graphvizError)}, checkPlantUmlServer, setResponse);`,
 			resolveDir: new URL(".", import.meta.url).pathname,
 		},
+		plugins: [{
+			name: "mock-obsidian",
+			setup(build) {
+				build.onResolve({ filter: /^obsidian$/ }, () => ({ path: "obsidian", namespace: "mock" }));
+				build.onLoad({ filter: /^obsidian$/, namespace: "mock" }, () => ({
+					contents: `let response;
+						export function setResponse(status, text) { response = { status, text }; }
+						export async function requestUrl() { return response; }`,
+				}));
+			},
+		}],
 		bundle: true,
 		write: false,
 	});

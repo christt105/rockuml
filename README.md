@@ -27,6 +27,8 @@ cssclasses:
 
 Set **PlantUML server URL** in RockUML settings to the base address of your server, including its path if it has one. For example, use `http://localhost:8080/plantuml` for a local server mounted under `/plantuml`. Reopen the note after changing the URL.
 
+Use **Test connection** to check whether the server can render a class diagram. RockUML shows the PlantUML version when the server includes it and reports if Graphviz is missing.
+
 Put your diagram in a fenced `plantuml` block. The block displays syntax errors returned by the server. For PlantUML exports, **Export theme** selects the background color when **Export background** is **Solid**. Diagram colors come from the PlantUML render.
 
 ## Open PlantUML files
@@ -58,7 +60,7 @@ The SVG regression test runs in Chrome or Chromium. Set `CHROME_BIN` if your exe
 
 ## Network use
 
-RockUML sends PlantUML diagram source and the contents of its local includes to the server you configure to generate SVG. It sends plain text to the `/svg` endpoint with POST and uses GET with the compressed source in the URL when the server does not support POST. The server can read the diagram source in either case. The URL is blank by default, so RockUML makes no requests until you configure a server and render a PlantUML diagram. Mermaid renders locally in Obsidian.
+RockUML sends PlantUML diagram source and the contents of its local includes to the server you configure to generate SVG. It sends plain text to the `/svg` endpoint with POST and uses GET with the compressed source in the URL when the server does not support POST. The server can read the diagram source in either case. The URL is blank by default. Once you configure a server, requests are made when rendering a PlantUML diagram or when you select **Test connection**, which sends a built-in class diagram. Mermaid renders locally in Obsidian.
 
 ## License
 

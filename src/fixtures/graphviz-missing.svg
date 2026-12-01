@@ -1,0 +1,8 @@
+<?plantuml 1.2026.10?>
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="65">
+	<g>
+		<text x="5" y="16">Dot Executable: /usr/bin/dot</text>
+		<text x="5" y="34">Dot executable does not exist</text>
+		<text x="5" y="52">Cannot find Graphviz. You should try</text>
+	</g>
+</svg>
