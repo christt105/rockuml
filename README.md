@@ -37,6 +37,12 @@ RockUML opens `.puml`, `.plantuml`, `.pu`, and `.iuml` files in their own tabs. 
 
 Use **Diagram**, **Source**, or **Split** to switch modes. Source edits save automatically, and the preview keeps the last successful render if an edit has a syntax error. Use **Previous** and **Next** to browse files with multiple diagrams. The **New PlantUML diagram** command creates a starter file in the active file’s folder, or at the vault root when no file is active. The folder menu offers the same action for the selected folder.
 
+### Embed PlantUML files in notes
+
+`![[diagrams/classes.puml]]` renders the first diagram of the file in reading view, Live Preview, and embedded notes, with the same toolbar as a `plantuml` block. **Open in tab** opens the file in its own tab. The embed refreshes when the file or one of its local includes changes. An embed that cannot be resolved stays as Obsidian's default file embed.
+
+To choose a diagram in a file with several, add a subpath. `![[classes.puml#2]]` embeds the second diagram, counting `@startuml` blocks from 1. `![[classes.puml#overview]]` embeds the diagram declared as `@startuml(id=overview)`. A subpath that matches no diagram shows an error in place of the diagram.
+
 ### Local includes
 
 Use `!include`, `!include_once`, `!include_many`, and `!includesub` with literal paths relative to the PlantUML file or the note containing the block. Each nested include is relative to the file that contains it. RockUML reads local includes from the vault and refreshes the diagram when an included file is modified.

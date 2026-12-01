@@ -3,6 +3,7 @@ import { PlantUmlFileView, plantUmlFileViewType } from "./plantuml-file-view";
 import type { PlantUmlRenderer } from "./plantuml-renderer";
 import type { RockUmlSettings } from "./settings/rockuml-settings";
 
+export const plantUmlExtensions = ["puml", "plantuml", "pu", "iuml"];
 const title = "New PlantUML diagram";
 const template = "@startuml\nAlice -> Bob: Hello\n@enduml\n";
 
@@ -12,7 +13,7 @@ export function registerPlantUmlFiles(
 	const { app } = plugin;
 	plugin.registerView(plantUmlFileViewType, leaf => new PlantUmlFileView(leaf, renderer, getSettings));
 	const occupied = [];
-	for (const extension of ["puml", "plantuml", "pu", "iuml"]) {
+	for (const extension of plantUmlExtensions) {
 		try {
 			plugin.registerExtensions([extension], plantUmlFileViewType);
 		} catch {

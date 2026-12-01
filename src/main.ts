@@ -1,9 +1,11 @@
 import { ViewPlugin } from "@codemirror/view";
-import { Plugin } from "obsidian";
+import { MarkdownRenderChild, Plugin } from "obsidian";
 import type { Diagram } from "./diagram";
 import { LiveMermaid } from "./live-mermaid";
 import { DiagramView, diagramViewType } from "./diagram-view";
+import { LivePlantUmlEmbeds } from "./live-plantuml-embeds";
 import { PlantUmlBlock } from "./plantuml-block";
+import { PlantUmlEmbeds } from "./plantuml-embeds";
 import { registerPlantUmlFiles } from "./plantuml-files";
 import { PlantUmlRenderer } from "./plantuml-renderer";
 import { ReadingMermaid } from "./reading-mermaid";
@@ -32,6 +34,15 @@ export default class RockUmlPlugin extends Plugin {
 			context.addChild(new PlantUmlBlock(element, context, this.app, source, plantUml, open, getSettings));
 		});
 		this.registerEditorExtension(ViewPlugin.define(editor => new LiveMermaid(editor, open, getSettings)));
+		const embeds = new PlantUmlEmbeds(this.app, plantUml, getSettings);
+		this.registerEditorExtension(ViewPlugin.define(editor => new LivePlantUmlEmbeds(editor, embeds)));
+		this.registerMarkdownPostProcessor((element, context) => {
+			if (PlantUmlEmbeds.hasEmbed(element)) {
+				const owner = new MarkdownRenderChild(element);
+				context.addChild(owner);
+				embeds.watch(element, () => context.sourcePath, owner);
+			}
+		});
 		this.registerMarkdownPostProcessor((element, context) => {
 			if (!sections.has(element) && ReadingMermaid.hasDiagram(element)) {
 				const reading = new ReadingMermaid(element, context, this.app, sources, open, getSettings);
