@@ -4,6 +4,7 @@ import type { Diagram } from "./diagram";
 import { diagramBlocks } from "./diagram-blocks";
 import { diagramNote } from "./diagram-note";
 import { diagramToolbar } from "./diagram-toolbar";
+import { plantUmlErrorText } from "./plantuml-error-text";
 import type { PlantUmlRenderer } from "./plantuml-renderer";
 import type { RockUmlSettings } from "./settings/rockuml-settings";
 import { svgSize } from "./svg-size";
@@ -43,7 +44,7 @@ export class PlantUmlBlock extends MarkdownRenderChild {
 		const element = this.containerEl;
 		const revision = ++this.revision;
 		try {
-			const { svg, syntaxError } = await this.renderer.render(
+			const { svg, syntaxError, error: diagramError } = await this.renderer.render(
 				this.source, this.getSettings().plantUmlServerUrl, element.ownerDocument,
 				source => this.includes.expand(source, this.context.sourcePath),
 			);
@@ -59,7 +60,8 @@ export class PlantUmlBlock extends MarkdownRenderChild {
 			}
 			this.status.hidden = !syntaxError;
 			if (syntaxError) {
-				this.status.setText("The diagram contains a syntax error.");
+				const section = this.context.getSectionInfo(element);
+				this.status.setText(plantUmlErrorText(diagramError, this.context.sourcePath, line => section ? section.lineStart + line + 1 : undefined));
 			} else if (!element.querySelector(":scope > .rockuml-toolbar")) {
 				diagramToolbar(element, () => this.getDiagram(), this.open, this.getSettings, "plantuml");
 			}

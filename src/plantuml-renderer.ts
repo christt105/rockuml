@@ -1,5 +1,8 @@
 import { requestUrl, type RequestUrlParam } from "obsidian";
+import type { ExpandedPlantUml } from "./expanded-plantuml";
 import { encodePlantUml } from "./plantuml-encoding";
+import type { PlantUmlError } from "./plantuml-error";
+import { locatePlantUmlError } from "./plantuml-error-location";
 import { parsePlantUmlSvg, sanitizePlantUmlSvg } from "./plantuml-svg";
 
 const unsupportedPost = [404, 405, 415, 501];
@@ -33,6 +36,22 @@ async function requestDiagram(params: RequestUrlParam) {
 	}
 }
 
+function header(headers: Record<string, string> | undefined, name: string): string | undefined {
+	for (const [key, value] of Object.entries(headers ?? {})) {
+		if (key.toLowerCase() === name) {
+			return value.trim();
+		}
+	}
+	return undefined;
+}
+
+function serverError(headers: Record<string, string> | undefined): { message: string; line?: number } | undefined {
+	const message = header(headers, "x-plantuml-diagram-error") ?? "";
+	const line = header(headers, "x-plantuml-diagram-error-line");
+	const number = line !== undefined && /^\d+$/.test(line) ? Number(line) : undefined;
+	return message || number !== undefined ? { message, line: number } : undefined;
+}
+
 export async function loadDiagram(endpoint: string, source: string, signal?: AbortSignal) {
 	let response = await requestDiagram({ url: endpoint, method: "POST", contentType: "text/plain; charset=utf-8", body: source });
 	if (unsupportedPost.includes(response.status)) {
@@ -45,7 +64,7 @@ export async function loadDiagram(endpoint: string, source: string, signal?: Abo
 	if (syntaxError || (status >= 200 && status < 300)) {
 		const root = parsePlantUmlSvg(response.text);
 		if (root) {
-			return { root, syntaxError };
+			return { root, syntaxError, error: syntaxError ? serverError(response.headers) : undefined };
 		}
 		if (!syntaxError) {
 			throw new Error("The PlantUML server did not return an SVG diagram.");
@@ -57,10 +76,11 @@ export async function loadDiagram(endpoint: string, source: string, signal?: Abo
 export class PlantUmlRenderer {
 	private readonly cache = new Map<string, { source: string; response: ReturnType<typeof loadDiagram> }>();
 
-	async render(source: string, serverUrl: string, doc: Document, expand?: (source: string) => Promise<string>) {
+	async render(source: string, serverUrl: string, doc: Document, expand?: (source: string) => Promise<ExpandedPlantUml>) {
 		const endpoint = svgEndpoint(serverUrl);
+		let origins: ExpandedPlantUml["origins"] | undefined;
 		if (expand) {
-			source = await expand(source);
+			({ text: source, origins } = await expand(source));
 		}
 		const key = `${endpoint}:${hashSource(source)}`;
 		let entry = this.cache.get(key);
@@ -76,8 +96,13 @@ export class PlantUmlRenderer {
 			}
 		}
 		try {
-			const { root, syntaxError } = await entry.response;
-			return { svg: sanitizePlantUmlSvg(root, doc), syntaxError };
+			const { root, syntaxError, error } = await entry.response;
+			let described: PlantUmlError | undefined;
+			if (error) {
+				const location = error.line === undefined ? undefined : locatePlantUmlError(source, error.line, origins);
+				described = { message: error.message, location };
+			}
+			return { svg: sanitizePlantUmlSvg(root, doc), syntaxError, error: described };
 		} catch (error) {
 			if (this.cache.get(key) === entry) {
 				this.cache.delete(key);

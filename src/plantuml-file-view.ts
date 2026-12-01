@@ -3,6 +3,7 @@ import { createControlGroup } from "./control-group";
 import { DiagramCanvas } from "./diagram-canvas";
 import { diagramToolbar } from "./diagram-toolbar";
 import { plantUmlFileDiagrams } from "./plantuml-diagrams";
+import { plantUmlErrorText } from "./plantuml-error-text";
 import type { PlantUmlRenderer } from "./plantuml-renderer";
 import type { RockUmlSettings } from "./settings/rockuml-settings";
 import { VaultPlantUmlIncludes } from "./vault-plantuml-includes";
@@ -28,6 +29,9 @@ export class PlantUmlFileView extends TextFileView {
 	private canvas!: DiagramCanvas;
 	private includes!: VaultPlantUmlIncludes;
 	private status!: HTMLElement;
+	private statusText!: HTMLElement;
+	private jumpButton!: HTMLButtonElement;
+	private jumpLine?: number;
 	private navigationBar!: HTMLElement;
 	private previous!: HTMLButtonElement;
 	private next!: HTMLButtonElement;
@@ -35,6 +39,7 @@ export class PlantUmlFileView extends TextFileView {
 	private readonly modeButtons = new Map<Mode, HTMLButtonElement>();
 	private mode: Mode = "diagram";
 	private diagrams = [""];
+	private starts = [0];
 	private wrapped = false;
 	private index = 0;
 	private timer?: number;
@@ -80,6 +85,14 @@ export class PlantUmlFileView extends TextFileView {
 		this.registerDomEvent(this.next, "click", () => this.selectDiagram(this.index + 1));
 
 		this.status = this.contentEl.createDiv({ cls: "rockuml-file-status", attr: { role: "status" } });
+		this.statusText = this.status.createSpan();
+		this.jumpButton = this.status.createEl("button", { cls: "rockuml-file-jump", attr: { type: "button" } });
+		this.jumpButton.hidden = true;
+		this.registerDomEvent(this.jumpButton, "click", () => {
+			if (this.jumpLine !== undefined) {
+				this.showLine(this.jumpLine);
+			}
+		});
 		const panes = this.contentEl.createDiv("rockuml-file-panes");
 		this.editor = panes.createEl("textarea", { cls: "rockuml-file-source", attr: { "aria-label": "Diagram source", spellcheck: "false" } });
 		this.preview = panes.createDiv("rockuml-file-preview");
@@ -208,8 +221,9 @@ export class PlantUmlFileView extends TextFileView {
 	}
 
 	private updateDiagrams(): void {
-		const { diagrams, wrapped } = plantUmlFileDiagrams(this.getViewData());
+		const { diagrams, starts, wrapped } = plantUmlFileDiagrams(this.getViewData());
 		this.diagrams = diagrams;
+		this.starts = starts;
 		this.wrapped = wrapped;
 		if (this.index >= diagrams.length) {
 			this.index = diagrams.length - 1;
@@ -259,7 +273,7 @@ export class PlantUmlFileView extends TextFileView {
 		}
 		this.setStatus("Rendering PlantUML…");
 		try {
-			const { svg, syntaxError } = await this.renderer.render(
+			const { svg, syntaxError, error } = await this.renderer.render(
 				this.diagrams[this.index], this.getSettings().plantUmlServerUrl, this.contentEl.ownerDocument,
 				source => this.includes.expand(source, path),
 			);
@@ -267,7 +281,11 @@ export class PlantUmlFileView extends TextFileView {
 				return;
 			}
 			if (syntaxError) {
-				this.renderFailed("The diagram contains a syntax error.");
+				const start = this.starts[this.index] ?? 0;
+				const message = plantUmlErrorText(error, path, line => start + line);
+				const location = error?.location;
+				const own = location && (location.path === undefined || location.path === path);
+				this.renderFailed(message, own ? start + location.line : undefined);
 				return;
 			}
 			this.canvas.show(svg, "plantuml", true);
@@ -279,17 +297,37 @@ export class PlantUmlFileView extends TextFileView {
 		}
 	}
 
-	private renderFailed(message: string): void {
+	private renderFailed(message: string, line?: number): void {
 		if (this.wrapped && !this.canvas.svg) {
 			this.changeMode("source");
-			this.setStatus(`Opened as source. ${message}`);
+			this.setStatus(`Opened as source. ${message}`, line);
 		} else {
-			this.setStatus(message);
+			this.setStatus(message, line);
 		}
 	}
 
-	private setStatus(message: string): void {
+	private setStatus(message: string, line?: number): void {
 		this.status.hidden = !message;
-		this.status.setText(message);
+		this.statusText.setText(message);
+		this.jumpLine = line !== undefined && line >= 1 ? line : undefined;
+		this.jumpButton.hidden = this.jumpLine === undefined;
+		if (this.jumpLine !== undefined) {
+			this.jumpButton.setText(`Go to line ${this.jumpLine}`);
+		}
+	}
+
+	private showLine(line: number): void {
+		if (this.mode === "diagram") {
+			this.changeMode("split");
+		}
+		const lines = this.editor.value.split("\n");
+		const index = Math.min(line, lines.length) - 1;
+		const start = lines.slice(0, index).reduce((total, text) => total + text.length + 1, 0);
+		this.editor.focus();
+		this.editor.setSelectionRange(start, start + lines[index].length);
+		const height = parseFloat(this.contentEl.win.getComputedStyle(this.editor).lineHeight);
+		if (height > 0) {
+			this.editor.scrollTop = Math.max(0, index * height - this.editor.clientHeight / 2);
+		}
 	}
 }

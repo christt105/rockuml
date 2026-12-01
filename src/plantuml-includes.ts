@@ -1,4 +1,6 @@
-import { plantUmlDiagrams } from "./plantuml-diagrams";
+import type { ExpandedPlantUml } from "./expanded-plantuml";
+import type { SourceLocation } from "./source-location";
+import { lineIndex, plantUmlDiagrams } from "./plantuml-diagrams";
 
 const include = /^\s*!(include_once|include_many|includesub|include)[\t ]+(.+)$/i;
 
@@ -27,15 +29,20 @@ function vaultPath(path: string, from: string): string {
 	return parts.join("/");
 }
 
-function selectContent(source: string, file: string, selector: string | undefined, sub: boolean): string {
+interface Segment {
+	body: string;
+	line: number;
+}
+
+function selectContent(source: string, file: string, selector: string | undefined, sub: boolean): Segment[] {
 	source = source.replace(/^\uFEFF/, "");
 	if (sub) {
-		const sections = /^\s*!startsub[\t ]+([^\s]+)[\t ]*\r?\n([\s\S]*?)^[\t ]*!endsub[\t ]*(?=\r?$)/gim;
+		const sections = /^(\s*!startsub[\t ]+([^\s]+)[\t ]*\r?\n)([\s\S]*?)^[\t ]*!endsub[\t ]*(?=\r?$)/gim;
 		const bodies = Array.from(source.matchAll(sections))
-			.filter(([, name]) => name === selector)
-			.map(([, , body]) => body.replace(/\r?\n$/, ""));
+			.filter(match => match[2] === selector)
+			.map(match => ({ body: match[3].replace(/\r?\n$/, ""), line: lineIndex(source, (match.index ?? 0) + match[1].length) }));
 		if (bodies.length) {
-			return bodies.join("\n");
+			return bodies;
 		}
 		throw new Error(`PlantUML subpart "${selector ?? ""}" was not found in "${file}".`);
 	}
@@ -44,13 +51,13 @@ function selectContent(source: string, file: string, selector: string | undefine
 		if (!diagrams.length && /^[\t ]*@startuml\b/im.test(source)) {
 			throw new Error(`No complete PlantUML diagram was found in "${file}".`);
 		}
-		return diagrams.length ? diagrams[0].body : source;
+		return [diagrams.length ? { body: diagrams[0].body, line: diagrams[0].line + 1 } : { body: source, line: 0 }];
 	}
 	const diagram = /^\d+$/.test(selector) ? diagrams[Number(selector)] : diagrams.find(diagram => diagram.id === selector);
 	if (!diagram) {
 		throw new Error(`PlantUML diagram "${selector}" was not found in "${file}".`);
 	}
-	return diagram.body;
+	return [{ body: diagram.body, line: diagram.line + 1 }];
 }
 
 export async function expandPlantUmlIncludes(
@@ -58,28 +65,42 @@ export async function expandPlantUmlIncludes(
 	sourcePath: string,
 	read: (path: string) => Promise<string | undefined>,
 ): Promise<string> {
+	return (await expandPlantUmlIncludesWithOrigins(source, sourcePath, read)).text;
+}
+
+export async function expandPlantUmlIncludesWithOrigins(
+	source: string,
+	sourcePath: string,
+	read: (path: string) => Promise<string | undefined>,
+): Promise<ExpandedPlantUml> {
 	const seen = new Set<string>();
 	const active = new Map<string, string>([[JSON.stringify([sourcePath, undefined, false]), sourcePath]]);
 	const contents = new Map<string, string>();
 
-	const expand = async (text: string, from: string): Promise<string> => {
+	const expand = async (text: string, from: string, firstLine: number): Promise<ExpandedPlantUml> => {
 		const lines: string[] = [];
+		const origins: SourceLocation[] = [];
+		const push = (line: string, number: number) => {
+			lines.push(line);
+			origins.push({ path: from, line: number });
+		};
 		let comment = false;
-		for (const line of text.split("\n")) {
+		for (const [index, line] of text.split("\n").entries()) {
+			const number = firstLine + index + 1;
 			if (comment || line.trimStart().startsWith("/'")) {
 				comment = !line.includes("'/");
-				lines.push(line);
+				push(line, number);
 				continue;
 			}
 			const directive = include.exec(line.trimEnd());
 			if (!directive) {
-				lines.push(line);
+				push(line, number);
 				continue;
 			}
 			const kind = directive[1].toLowerCase();
 			const operand = unquote(directive[2]);
 			if (/^"?(?:https?:\/\/|<[^>]+>(?:["!]|$))/i.test(operand)) {
-				lines.push(line);
+				push(line, number);
 				continue;
 			}
 			const separator = operand.lastIndexOf("!");
@@ -87,7 +108,7 @@ export async function expandPlantUmlIncludes(
 			const selector = separator === -1 ? undefined : operand.slice(separator + 1);
 			const sub = kind === "includesub";
 			if (sub && selector === undefined) {
-				lines.push(line);
+				push(line, number);
 				continue;
 			}
 			const file = vaultPath(path, from);
@@ -121,11 +142,15 @@ export async function expandPlantUmlIncludes(
 				seen.add(key);
 			}
 			active.set(key, label);
-			lines.push(await expand(selectContent(content, file, selector, sub), file));
+			for (const segment of selectContent(content, file, selector, sub)) {
+				const nested = await expand(segment.body, file, segment.line);
+				lines.push(...nested.text.split("\n"));
+				origins.push(...nested.origins);
+			}
 			active.delete(key);
 		}
-		return lines.join("\n");
+		return { text: lines.join("\n"), origins };
 	};
 
-	return expand(source, sourcePath);
+	return expand(source, sourcePath, 0);
 }
