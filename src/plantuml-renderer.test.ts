@@ -85,3 +85,14 @@ it("validates the server URL before reading local includes", async () => {
 	expect(expand).not.toHaveBeenCalled();
 	expect(request).not.toHaveBeenCalled();
 });
+
+it("applies the transform after expanding includes and caches the transformed source", async () => {
+	const renderer = new PlantUmlRenderer();
+	const expand = (text: string) => Promise.resolve(`${text}\nexpanded`);
+	const transform = (text: string) => `${text}\nthemed`;
+	await renderer.render(source, server, doc, expand, transform);
+	await renderer.render(source, server, doc, expand, transform);
+	expect(request).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ body: `${source}\nexpanded\nthemed` }));
+	await renderer.render(source, server, doc, expand);
+	expect(request).toHaveBeenCalledTimes(2);
+});

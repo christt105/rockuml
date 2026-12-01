@@ -6,7 +6,9 @@ import { exportBackgroundColor } from "./export-background";
 import { pngExportFileName, svgExportFileName } from "./export-file-name";
 import { mermaidExportSource } from "./mermaid-export-source";
 import { renderMermaid } from "./mermaid-render";
+import { darkPlantUmlSource, isDarkExport } from "./plantuml-export-theme";
 import { plantUmlExportSvg } from "./plantuml-svg";
+import type { PlantUmlExportRender } from "./plantuml-export-render";
 import { pngScales } from "./png-scale";
 import type { RockUmlSettings } from "./settings/rockuml-settings";
 
@@ -17,6 +19,7 @@ export function diagramToolbar(
 	getSettings: () => RockUmlSettings,
 	language: DiagramLanguage = "mermaid",
 	view?: { svg: () => SVGSVGElement | undefined; showNumber: () => boolean },
+	renderPlantUml?: PlantUmlExportRender,
 ): HTMLElement {
 	element.querySelector(":scope > .rockuml-toolbar")?.remove();
 	const label = language === "mermaid" ? "Mermaid" : "PlantUML";
@@ -41,9 +44,20 @@ export function diagramToolbar(
 		}
 		return svg;
 	};
+	const exportPlantUmlSvg = async (settings: RockUmlSettings) => {
+		const noteIsDark = doc.body.hasClass("theme-dark");
+		if (renderPlantUml && isDarkExport(settings.exportTheme, noteIsDark)) {
+			const themed = await renderPlantUml(darkPlantUmlSource).catch(() => undefined);
+			if (themed && !themed.syntaxError) {
+				return themed.svg;
+			}
+			new Notice("The dark PlantUML theme could not be applied. Exported the diagram as displayed.");
+		}
+		return plantUmlExportSvg(getSvg());
+	};
 	const exportSvg = async (source: string, settings: RockUmlSettings, format: "svg" | "png") => {
 		if (language === "plantuml") {
-			return plantUmlExportSvg(getSvg());
+			return exportPlantUmlSvg(settings);
 		}
 		if (format === "svg" && settings.exportTheme === "note") {
 			return getSvg();

@@ -29,7 +29,7 @@ Set **PlantUML server URL** in RockUML settings to the base address of your serv
 
 Use **Test connection** to check whether the server can render a class diagram. RockUML shows the PlantUML version when the server includes it and reports if Graphviz is missing.
 
-Put your diagram in a fenced `plantuml` block. The block displays syntax errors returned by the server. For PlantUML exports, **Export theme** selects the background color when **Export background** is **Solid**. Diagram colors come from the PlantUML render.
+Put your diagram in a fenced `plantuml` block. The block displays syntax errors returned by the server. For PlantUML exports, **Export theme** selects the background color when **Export background** is **Solid**. When the resolved theme is dark (**Dark**, or **As in the note** while Obsidian uses its dark theme), SVG and PNG exports ask the PlantUML server to render the diagram again with the built-in `cyborg-outline` theme, so lines and text stay readable on a dark background. **Light** exports and light notes keep PlantUML's default palette. A diagram that declares its own `!theme` is exported as written. If the server cannot apply the theme, RockUML shows a notice and exports the diagram as displayed. The diagram in the note and in the viewer never changes.
 
 ## Open PlantUML files
 
