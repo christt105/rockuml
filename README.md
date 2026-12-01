@@ -1,3 +1,5 @@
+<p align="center"><img src="https://raw.githubusercontent.com/christt105/rockuml/main/docs/images/logo.png" alt="RockUML logo" width="128"></p>
+
 # RockUML
 
 View, navigate, and export Mermaid and PlantUML diagrams in Obsidian. Open any diagram in a full-width tab with pan, zoom, and search, export it as SVG or high-resolution PNG, and work with `.puml` files and their includes. Mermaid uses Obsidian's built-in renderer, and PlantUML renders on a server you choose. Nothing is sent anywhere until you configure that server.
