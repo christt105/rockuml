@@ -1,8 +1,9 @@
-import { ItemView, type ViewStateResult, type WorkspaceLeaf } from "obsidian";
+import { ItemView, Scope, type ViewStateResult, type WorkspaceLeaf } from "obsidian";
 import type { Diagram } from "./diagram";
 import { DiagramCanvas } from "./diagram-canvas";
 import { diagramFromState } from "./diagram-view-state";
 import { diagramViewTitle } from "./diagram-view-title";
+import { registerSearchKeys } from "./search-keys";
 import { renderMermaid } from "./mermaid-render";
 import type { PlantUmlRenderer } from "./plantuml-renderer";
 import type { RockUmlSettings } from "./settings/rockuml-settings";
@@ -38,6 +39,8 @@ export class DiagramView extends ItemView {
 
 	protected override onOpen(): Promise<void> {
 		this.contentEl.addClass("rockuml-view");
+		this.scope = new Scope(this.app.scope);
+		registerSearchKeys(this.scope, () => this.canvas);
 		this.canvas = this.addChild(new DiagramCanvas(this.contentEl));
 		this.includes = this.addChild(new VaultPlantUmlIncludes(this.app.vault, () => { void this.refresh(); }));
 		this.canvas.setStatus("Open a diagram from a note.");

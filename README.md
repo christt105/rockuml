@@ -14,6 +14,10 @@ Hover over a rendered Mermaid or PlantUML block, or tab to its toolbar. On touch
 
 In the viewer, drag to pan and scroll to zoom around the pointer. The controls fit the diagram to the window, return it to actual size, or zoom in and out. PNG exports are available at 2×, 4×, and 8×. They use SVG text, so HTML formatting in labels can look different from the note. A PNG can have at most 1000 megapixels (1 billion pixels). Scales above that limit are disabled in the menu and show the resulting size; choose a lower scale or export SVG instead. Large PNGs show their progress in the notice, which has a **Cancel** button that stops the export without downloading anything.
 
+### Search in the viewer
+
+Press `Ctrl+F` (`Cmd+F` on macOS) while the diagram viewer tab is active (not while typing in the source editor of a `.puml` tab) to search its text, in Mermaid and PlantUML, in note viewers and `.puml` tabs. Matching is case-insensitive and finds all matches, which are highlighted with a count such as "2 of 7". Press `Enter` or `Shift+Enter`, or use the arrow buttons, to move to the next or previous match. Matches are visited from top to bottom, and the current match is centered and zoomed to a readable size, without zooming out if you are already closer. Press `Esc` or the close button to remove the highlights. The highlights are an overlay and never appear in SVG or PNG exports. Editing a `.puml` file in split mode re-runs the search after each render. The shortcut only applies inside the viewer, so it does not change Obsidian's own search.
+
 In RockUML settings, choose **Export theme** and **Export background** for SVG and PNG. The defaults are **As in the note** and **Solid**, which uses the note background color. Choose **Light** with **Solid** for a white background and the light Mermaid palette. **Light** and **Dark** override the Mermaid theme set in the diagram's frontmatter or init directives. Custom styles and theme variables in the diagram still apply.
 
 To opt a note out of **Readable line length**, add this frontmatter property.

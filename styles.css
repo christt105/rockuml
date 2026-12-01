@@ -171,6 +171,61 @@
 	display: none;
 }
 
+.rockuml-viewport:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: -2px;
+}
+
+.rockuml-search {
+	position: absolute;
+	inset-block-start: var(--size-4-2);
+	inset-inline-end: var(--size-4-2);
+	z-index: 2;
+	display: flex;
+	align-items: center;
+	gap: var(--size-2-2);
+	padding: var(--size-2-2);
+	background: var(--background-primary);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	cursor: default;
+	user-select: auto;
+}
+
+.rockuml-search[hidden] {
+	display: none;
+}
+
+.rockuml-search-count {
+	min-width: 6ch;
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	white-space: nowrap;
+}
+
+.rockuml-search-layer {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
+
+.rockuml-search-hit {
+	position: absolute;
+	inset-inline-start: var(--hit-x);
+	inset-block-start: var(--hit-y);
+	width: max(var(--hit-w), calc(10px * var(--inverse-scale, 1)));
+	height: max(var(--hit-h), calc(10px * var(--inverse-scale, 1)));
+	translate: -50% -50%;
+	box-sizing: border-box;
+	background: color-mix(in srgb, var(--text-highlight-bg) 55%, transparent);
+	outline: calc(1px * var(--inverse-scale, 1)) solid var(--text-highlight-bg);
+}
+
+.rockuml-search-hit.is-current {
+	background: color-mix(in srgb, var(--interactive-accent) 45%, transparent);
+	outline: calc(2px * var(--inverse-scale, 1)) solid var(--interactive-accent);
+}
+
 .rockuml-notice-button {
 	margin-left: var(--size-4-2);
 }

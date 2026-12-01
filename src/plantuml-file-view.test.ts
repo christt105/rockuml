@@ -34,6 +34,7 @@ function element() {
 }
 
 vi.mock("obsidian", () => ({
+	Scope: class { register() {} },
 	TextFileView: class {
 		contentEl = element();
 		app = {

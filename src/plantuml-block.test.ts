@@ -44,6 +44,7 @@ vi.mock("obsidian", () => {
 	}
 	return {
 		Component,
+		Scope: class { register() {} },
 		ItemView: class extends Component {
 			contentEl = host().element;
 			app = { vault };
