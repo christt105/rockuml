@@ -71,7 +71,7 @@ export class ReadingMermaid extends MarkdownRenderChild {
 		}
 		for (const element of diagrams) {
 			if (!this.toolbars.has(element)) {
-				this.toolbars.set(element, diagramToolbar(element, () => this.getDiagram(element), this.open, this.getSettings));
+				this.toolbars.set(element, diagramToolbar(this.app, element, () => this.getDiagram(element), this.open, this.getSettings));
 			}
 		}
 	}
@@ -96,6 +96,6 @@ export class ReadingMermaid extends MarkdownRenderChild {
 		if (diagramSource === undefined) {
 			throw new Error("The Mermaid source could not be found in this note.");
 		}
-		return { language: "mermaid", source: diagramSource, noteName, number: block?.number ?? 1 };
+		return { language: "mermaid", source: diagramSource, noteName, sourcePath: file?.path, number: block?.number ?? 1 };
 	}
 }

@@ -105,9 +105,10 @@ export class PlantUmlFileView extends TextFileView {
 				this.scheduleRender();
 			}
 		}));
-		diagramToolbar(header, () => ({
+		diagramToolbar(this.app, header, () => ({
 			language: "plantuml",
 			source: this.getViewData(),
+			sourcePath: this.file?.path,
 			noteName: this.file?.basename ?? "",
 			number: this.index + 1,
 		}), undefined, this.getSettings, "plantuml", {

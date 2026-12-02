@@ -1,6 +1,7 @@
-import { Menu, Notice, setIcon } from "obsidian";
+import { type App, Menu, Notice, setIcon } from "obsidian";
 import { createControlGroup } from "./control-group";
-import { downloadBlob, pngBlob, svgBlob } from "./diagram-export";
+import { pngBlob, svgBlob } from "./diagram-export";
+import { deliverExport } from "./export-delivery";
 import type { Diagram, DiagramLanguage } from "./diagram";
 import { exportBackgroundColor } from "./export-background";
 import { pngExportFileName, svgExportFileName } from "./export-file-name";
@@ -15,6 +16,7 @@ import { svgSize } from "./svg-size";
 import type { RockUmlSettings } from "./settings/rockuml-settings";
 
 export function diagramToolbar(
+	app: App,
 	element: HTMLElement,
 	getDiagram: () => Diagram | Promise<Diagram>,
 	open: ((diagram: Diagram) => Promise<void>) | undefined,
@@ -78,13 +80,13 @@ export function diagramToolbar(
 	if (open) {
 		button("Open in tab", "maximize-2", () => run(open));
 	}
-	button("Export SVG", "download", () => run(async ({ source, noteName, number }) => {
+	button("Export SVG", "download", () => run(async ({ source, noteName, number, sourcePath }) => {
 		const settings = getSettings();
 		const index = view?.showNumber() === false ? undefined : number;
 		const background = backgroundColor(settings);
 		const noteSvg = getSvg();
 		const svg = await exportSvg(source, settings, "svg");
-		downloadBlob(svgBlob(svg, noteSvg, background), svgExportFileName(noteName, index), doc);
+		await deliverExport(app, svgBlob(svg, noteSvg, background), svgExportFileName(noteName, index), sourcePath ?? "", doc);
 	}));
 	button("Export PNG", "image", control => {
 		const box = control.getBoundingClientRect();
@@ -102,7 +104,7 @@ export function diagramToolbar(
 				.setTitle(diagramSize ? pngScaleLabel(diagramSize, scale) : `Export PNG at ${scale}×`)
 				.setDisabled(!fits)
 				.onClick(() => {
-					run(async ({ source, noteName, number }) => {
+					run(async ({ source, noteName, number, sourcePath }) => {
 						const settings = getSettings();
 						const index = view?.showNumber() === false ? undefined : number;
 						const progress = pngProgressNotice();
@@ -113,7 +115,7 @@ export function diagramToolbar(
 								signal: progress.signal,
 								onProgress: progress.update,
 							});
-							downloadBlob(blob, pngExportFileName(noteName, index, scale), doc);
+							await deliverExport(app, blob, pngExportFileName(noteName, index, scale), sourcePath ?? "", doc);
 						} catch (error) {
 							if (progress.signal.aborted) {
 								new Notice("PNG export cancelled.");
