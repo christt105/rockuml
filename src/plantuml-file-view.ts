@@ -112,7 +112,7 @@ export class PlantUmlFileView extends TextFileView {
 			noteName: this.file?.basename ?? "",
 			number: this.index + 1,
 		}), undefined, this.getSettings, "plantuml", {
-			svg: () => this.canvas.svg,
+			svg: () => this.canvas.exportSvg,
 			showNumber: () => this.diagrams.length > 1,
 		}, transform => {
 			const path = this.file?.path;

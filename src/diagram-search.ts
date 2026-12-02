@@ -19,6 +19,7 @@ export class DiagramSearch extends Component {
 	private matches: TextMatch[] = [];
 	private boxes: HTMLElement[] = [];
 	private current = -1;
+	private scale = 1;
 
 	constructor(viewport: HTMLElement, private readonly surface: SearchSurface) {
 		super();
@@ -55,6 +56,12 @@ export class DiagramSearch extends Component {
 		}
 	}
 
+	/** Scales the highlight layer to match the diagram, which is drawn at its zoomed size. */
+	setScale(scale: number): void {
+		this.scale = scale;
+		this.layer?.setCssProps({ "--scale": `${scale}`, "--inverse-scale": `${1 / scale}` });
+	}
+
 	step(step: 1 | -1): void {
 		if (this.matches.length === 0) {
 			return;
@@ -74,6 +81,7 @@ export class DiagramSearch extends Component {
 		}
 		this.matches = findMatches(measure(textSources(svg), stage.getBoundingClientRect(), this.surface.scale()), query);
 		this.layer = stage.createDiv("rockuml-search-layer");
+		this.setScale(this.scale);
 		const layer = this.layer;
 		this.boxes = this.matches.map(match => {
 			const box = layer.createDiv({ cls: "rockuml-search-hit", attr: { "aria-hidden": "true" } });
