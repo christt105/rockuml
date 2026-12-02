@@ -109,7 +109,7 @@ it("resolves includes relative to the note and refreshes the block and its open 
 	expect(read).toHaveBeenCalledExactlyOnceWith({ path: includePath });
 	expect(request).toHaveBeenCalledWith(expect.objectContaining({ body: "@startuml\nclass Original\n@enduml" }));
 
-	const getDiagram = vi.mocked(diagramToolbar).mock.calls[0][1] as () => Promise<Diagram>;
+	const getDiagram = vi.mocked(diagramToolbar).mock.calls[0][2] as () => Promise<Diagram>;
 	const diagram = await getDiagram();
 	expect(diagram).toMatchObject({ source, sourcePath });
 	const view = new DiagramView({} as WorkspaceLeaf, renderer, getSettings);

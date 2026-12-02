@@ -33,7 +33,7 @@ export default class RockUmlPlugin extends Plugin {
 		this.registerMarkdownCodeBlockProcessor("plantuml", (source, element, context) => {
 			context.addChild(new PlantUmlBlock(element, context, this.app, source, plantUml, open, getSettings));
 		});
-		this.registerEditorExtension(ViewPlugin.define(editor => new LiveMermaid(editor, open, getSettings)));
+		this.registerEditorExtension(ViewPlugin.define(editor => new LiveMermaid(this.app, editor, open, getSettings)));
 		const embeds = new PlantUmlEmbeds(this.app, plantUml, getSettings);
 		this.registerEditorExtension(ViewPlugin.define(editor => new LivePlantUmlEmbeds(editor, embeds)));
 		this.registerMarkdownPostProcessor((element, context) => {
