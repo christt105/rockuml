@@ -209,7 +209,10 @@
 
 .rockuml-search-layer {
 	position: absolute;
-	inset: 0;
+	left: 0;
+	top: 0;
+	transform: scale(var(--scale, 1));
+	transform-origin: 0 0;
 	pointer-events: none;
 }
 

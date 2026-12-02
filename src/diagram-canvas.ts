@@ -9,10 +9,22 @@ import type { Rect } from "./rect";
 import type { Size } from "./size";
 import type { Transform } from "./transform";
 
+/**
+ * Copies the diagram without `textLength`, which makes every text relayout during zoom costly.
+ * The canvas zooms by resizing the SVG instead of scaling it with CSS: Chromium keeps the text
+ * layout of the previous scale when only an ancestor transform changes, so text drifts or vanishes.
+ */
+function zoomableSvg(svg: SVGSVGElement): SVGSVGElement {
+	const copy = svg.cloneNode(true) as SVGSVGElement;
+	copy.querySelectorAll("[textLength]").forEach(text => text.removeAttribute("textLength"));
+	return copy;
+}
+
 export class DiagramCanvas extends Component {
 	private readonly viewport: HTMLElement;
 	private readonly stage: HTMLElement;
 	private readonly status: HTMLElement;
+	private original?: SVGSVGElement;
 	private size?: Size;
 	private transform: Transform = { x: 0, y: 0, scale: 1 };
 	private fitting = true;
@@ -101,8 +113,14 @@ export class DiagramCanvas extends Component {
 		return this.stage.querySelector<SVGSVGElement>(":scope > svg") ?? undefined;
 	}
 
+	/** The diagram as the renderer produced it, before the display tweaks applied by {@link show}. */
+	get exportSvg(): SVGSVGElement | undefined {
+		return this.original;
+	}
+
 	reset(): void {
 		this.size = undefined;
+		this.original = undefined;
 		this.fitting = true;
 		this.stage.replaceChildren();
 		this.search.refresh();
@@ -118,10 +136,11 @@ export class DiagramCanvas extends Component {
 		const keepPosition = preservePosition && this.size && similarDiagramSize(this.size, size);
 		this.stage.toggleClass("mermaid", language === "mermaid");
 		this.size = size;
-		this.stage.style.width = `${this.size.width}px`;
-		this.stage.style.height = `${this.size.height}px`;
-		this.stage.replaceChildren(svg);
-		if (!keepPosition) {
+		this.original = svg;
+		this.stage.replaceChildren(zoomableSvg(svg));
+		if (keepPosition) {
+			this.apply(this.transform);
+		} else {
 			this.fit();
 		}
 		this.search.refresh();
@@ -164,7 +183,11 @@ export class DiagramCanvas extends Component {
 
 	private apply(transform: Transform): void {
 		this.transform = transform;
-		this.stage.setCssProps({ "--inverse-scale": `${1 / transform.scale}` });
-		this.stage.style.transform = `translate(${transform.x}px, ${transform.y}px) scale(${transform.scale})`;
+		if (this.size) {
+			this.stage.style.width = `${this.size.width * transform.scale}px`;
+			this.stage.style.height = `${this.size.height * transform.scale}px`;
+		}
+		this.stage.style.transform = `translate(${transform.x}px, ${transform.y}px)`;
+		this.search.setScale(transform.scale);
 	}
 }
