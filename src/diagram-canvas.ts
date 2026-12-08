@@ -4,6 +4,8 @@ import type { DiagramLanguage } from "./diagram";
 import { svgSize } from "./svg-size";
 import { DiagramSearch } from "./diagram-search";
 import { boundedScale, centerOnRect, fitDiagram, pan, similarDiagramSize, zoomAt } from "./pan-zoom";
+import type { GestureStep } from "./gesture-step";
+import { PointerGestures } from "./pointer-gestures";
 import type { Point } from "./point";
 import type { Rect } from "./rect";
 import type { Size } from "./size";
@@ -28,7 +30,7 @@ export class DiagramCanvas extends Component {
 	private size?: Size;
 	private transform: Transform = { x: 0, y: 0, scale: 1 };
 	private fitting = true;
-	private drag?: { pointerId: number; point: Point };
+	private readonly gestures = new PointerGestures();
 	private readonly search: DiagramSearch;
 
 	constructor(host: HTMLElement) {
@@ -60,33 +62,34 @@ export class DiagramCanvas extends Component {
 				return;
 			}
 			event.preventDefault();
-			const box = this.viewport.getBoundingClientRect();
 			const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? this.viewport.clientHeight : 1;
-			this.zoom({ x: event.clientX - box.left, y: event.clientY - box.top }, this.transform.scale * Math.exp(-event.deltaY * unit * 0.002));
+			this.zoom(this.localPoint({ x: event.clientX, y: event.clientY }), this.transform.scale * Math.exp(-event.deltaY * unit * 0.002));
 		}, { passive: false });
 		this.registerDomEvent(this.viewport, "pointerdown", event => {
-			if (!this.size || this.drag || event.button !== 0) {
+			if (!this.size || event.button !== 0 || !this.gestures.start(event.pointerId, { x: event.clientX, y: event.clientY })) {
 				return;
 			}
 			this.viewport.setPointerCapture(event.pointerId);
 			this.viewport.addClass("is-dragging");
-			this.drag = { pointerId: event.pointerId, point: { x: event.clientX, y: event.clientY } };
 		});
 		this.registerDomEvent(this.viewport, "pointermove", event => {
-			if (this.drag?.pointerId !== event.pointerId) {
-				return;
+			const step = this.gestures.move(event.pointerId, { x: event.clientX, y: event.clientY });
+			if (step) {
+				this.applyGesture(step);
 			}
-			const point = { x: event.clientX, y: event.clientY };
-			this.apply(pan(this.transform, { x: point.x - this.drag.point.x, y: point.y - this.drag.point.y }));
-			this.drag.point = point;
-			this.fitting = false;
 		});
-		this.registerDomEvent(this.viewport, "lostpointercapture", event => {
-			if (this.drag?.pointerId === event.pointerId) {
-				this.drag = undefined;
+		const release = (event: PointerEvent) => {
+			this.gestures.end(event.pointerId);
+			if (!this.gestures.active) {
 				this.viewport.removeClass("is-dragging");
 			}
-		});
+		};
+		this.registerDomEvent(this.viewport, "pointerup", release);
+		this.registerDomEvent(this.viewport, "pointercancel", release);
+		this.registerDomEvent(this.viewport, "lostpointercapture", release);
+		for (const type of ["touchstart", "touchmove"] as const) {
+			this.registerDomEvent(this.viewport, type, event => event.stopPropagation(), { passive: true });
+		}
 	}
 
 	openSearch(): void {
@@ -179,6 +182,22 @@ export class DiagramCanvas extends Component {
 			this.fitting = false;
 			this.apply(zoomAt(this.transform, point, boundedScale(scale, fit.scale)));
 		}
+	}
+
+	private applyGesture(step: GestureStep): void {
+		const panned = pan(this.transform, step.pan);
+		const fit = this.fitTransform();
+		this.fitting = false;
+		if (step.zoom && fit) {
+			this.apply(zoomAt(panned, this.localPoint(step.zoom.center), boundedScale(panned.scale * step.zoom.ratio, fit.scale)));
+		} else {
+			this.apply(panned);
+		}
+	}
+
+	private localPoint(point: Point): Point {
+		const box = this.viewport.getBoundingClientRect();
+		return { x: point.x - box.left, y: point.y - box.top };
 	}
 
 	private apply(transform: Transform): void {
