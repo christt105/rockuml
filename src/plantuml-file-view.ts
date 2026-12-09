@@ -33,6 +33,7 @@ export class PlantUmlFileView extends TextFileView {
 	private status!: HTMLElement;
 	private statusText!: HTMLElement;
 	private jumpButton!: HTMLButtonElement;
+	private actions!: HTMLElement;
 	private statusAction?: () => void;
 	private navigationBar!: HTMLElement;
 	private previous!: HTMLButtonElement;
@@ -102,7 +103,7 @@ export class PlantUmlFileView extends TextFileView {
 				this.scheduleRender();
 			}
 		}));
-		diagramToolbar(this.app, header, () => ({
+		this.actions = diagramToolbar(this.app, header, () => ({
 			language: "plantuml",
 			source: this.getViewData(),
 			sourcePath: this.file?.path,
@@ -283,12 +284,14 @@ export class PlantUmlFileView extends TextFileView {
 		}
 		if (!hasPlantUmlContent(this.diagrams[this.index])) {
 			this.canvas.reset();
+			this.actions.hidden = true;
 			this.setStatus(noPlantUmlContentMessage, { label: "Open in Source", run: () => {
 				this.changeMode("source");
 				this.setStatus("");
 			} });
 			return;
 		}
+		this.actions.hidden = false;
 		this.setStatus("Rendering PlantUML…");
 		try {
 			const { svg, syntaxError, error } = await this.renderer.render(
