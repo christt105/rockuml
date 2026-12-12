@@ -2,6 +2,7 @@ import { Scope, TextFileView, type ViewStateResult, type WorkspaceLeaf } from "o
 import { createControlGroup } from "./control-group";
 import { DiagramCanvas } from "./diagram-canvas";
 import { diagramToolbar } from "./diagram-toolbar";
+import { hasPlantUmlContent, noPlantUmlContentMessage } from "./plantuml-content";
 import { plantUmlFileDiagrams } from "./plantuml-diagrams";
 import { plantUmlErrorText } from "./plantuml-error-text";
 import type { PlantUmlRenderer } from "./plantuml-renderer";
@@ -32,7 +33,8 @@ export class PlantUmlFileView extends TextFileView {
 	private status!: HTMLElement;
 	private statusText!: HTMLElement;
 	private jumpButton!: HTMLButtonElement;
-	private jumpLine?: number;
+	private actions!: HTMLElement;
+	private statusAction?: () => void;
 	private navigationBar!: HTMLElement;
 	private previous!: HTMLButtonElement;
 	private next!: HTMLButtonElement;
@@ -89,11 +91,7 @@ export class PlantUmlFileView extends TextFileView {
 		this.statusText = this.status.createSpan();
 		this.jumpButton = this.status.createEl("button", { cls: "rockuml-file-jump", attr: { type: "button" } });
 		this.jumpButton.hidden = true;
-		this.registerDomEvent(this.jumpButton, "click", () => {
-			if (this.jumpLine !== undefined) {
-				this.showLine(this.jumpLine);
-			}
-		});
+		this.registerDomEvent(this.jumpButton, "click", () => this.statusAction?.());
 		const panes = this.contentEl.createDiv("rockuml-file-panes");
 		this.editor = panes.createEl("textarea", { cls: "rockuml-file-source", attr: { "aria-label": "Diagram source", spellcheck: "false" } });
 		this.preview = panes.createDiv("rockuml-file-preview");
@@ -105,7 +103,7 @@ export class PlantUmlFileView extends TextFileView {
 				this.scheduleRender();
 			}
 		}));
-		diagramToolbar(this.app, header, () => ({
+		this.actions = diagramToolbar(this.app, header, () => ({
 			language: "plantuml",
 			source: this.getViewData(),
 			sourcePath: this.file?.path,
@@ -284,6 +282,16 @@ export class PlantUmlFileView extends TextFileView {
 		if (!path) {
 			return;
 		}
+		if (!hasPlantUmlContent(this.diagrams[this.index])) {
+			this.canvas.reset();
+			this.actions.hidden = true;
+			this.setStatus(noPlantUmlContentMessage, { label: "Open in Source", run: () => {
+				this.changeMode("source");
+				this.setStatus("");
+			} });
+			return;
+		}
+		this.actions.hidden = false;
 		this.setStatus("Rendering PlantUML…");
 		try {
 			const { svg, syntaxError, error } = await this.renderer.render(
@@ -313,19 +321,23 @@ export class PlantUmlFileView extends TextFileView {
 	private renderFailed(message: string, line?: number): void {
 		if (this.wrapped && !this.canvas.svg) {
 			this.changeMode("source");
-			this.setStatus(`Opened as source. ${message}`, line);
+			this.setStatus(`Opened as source. ${message}`, this.lineAction(line));
 		} else {
-			this.setStatus(message, line);
+			this.setStatus(message, this.lineAction(line));
 		}
 	}
 
-	private setStatus(message: string, line?: number): void {
+	private lineAction(line?: number): { label: string; run: () => void } | undefined {
+		return line !== undefined && line >= 1 ? { label: `Go to line ${line}`, run: () => this.showLine(line) } : undefined;
+	}
+
+	private setStatus(message: string, action?: { label: string; run: () => void }): void {
 		this.status.hidden = !message;
 		this.statusText.setText(message);
-		this.jumpLine = line !== undefined && line >= 1 ? line : undefined;
-		this.jumpButton.hidden = this.jumpLine === undefined;
-		if (this.jumpLine !== undefined) {
-			this.jumpButton.setText(`Go to line ${this.jumpLine}`);
+		this.statusAction = action?.run;
+		this.jumpButton.hidden = !action;
+		if (action) {
+			this.jumpButton.setText(action.label);
 		}
 	}
 

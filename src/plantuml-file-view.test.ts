@@ -78,7 +78,7 @@ vi.mock("./diagram-canvas", () => ({
 vi.mock("./control-group", () => ({
 	createControlGroup: (host: ReturnType<typeof element>) => host,
 }));
-vi.mock("./diagram-toolbar", () => ({ diagramToolbar: vi.fn() }));
+vi.mock("./diagram-toolbar", () => ({ diagramToolbar: vi.fn(() => ({ hidden: false })) }));
 vi.mock("./plantuml-svg", () => ({
 	parsePlantUmlSvg: () => ({}),
 	sanitizePlantUmlSvg: () => ({}),
@@ -248,4 +248,20 @@ it("keeps the plain message and no jump when the server sends no error headers",
 	const { view } = await open(first);
 	expect(setStatus).toHaveBeenLastCalledWith("The diagram contains a syntax error.");
 	expect(view["jumpButton"].hidden).toBe(true);
+});
+
+it("shows a message and hides the toolbar for a file with no diagram content, then restores both", async () => {
+	const { view, edit } = await open("@startuml\nskinparam monochrome true\n@enduml");
+	expect(request).not.toHaveBeenCalled();
+	expect(setStatus).toHaveBeenCalledWith("This file has no diagram content.");
+	expect(setStatus).toHaveBeenLastCalledWith("Open in Source");
+	expect(view["actions"].hidden).toBe(true);
+	view["jumpButton"].dispatchEvent(new Event("click"));
+	expect(view.getState()).toMatchObject({ mode: "source" });
+	edit("@startuml\nA -> B\n@enduml");
+	view["changeMode"]("split");
+	view["scheduleRender"]();
+	await vi.advanceTimersByTimeAsync(300);
+	expect(request).toHaveBeenCalledOnce();
+	expect(view["actions"].hidden).toBe(false);
 });
