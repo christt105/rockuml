@@ -65,6 +65,16 @@ For a file with multiple diagrams, `!include classes.puml` takes the first diagr
 
 When the server reports a syntax error inside an expanded include, RockUML maps the line back to its origin and shows it as `Syntax error at path/to/file.puml:3: message`. Servers that do not send the error message and line headers (`X-PlantUML-Diagram-Error` and `X-PlantUML-Diagram-Error-Line`) get the generic syntax error text.
 
+## Diagram skill for AI agents
+
+[`skill/plantuml-diagrams`](skill/plantuml-diagrams/SKILL.md) is an agent skill, independent of the plugin, that teaches an AI assistant to write PlantUML and Mermaid diagrams that render without tangled arrows: one question per diagram, a budget of boxes and arrows, grouping and direction rules, the PlantUML layout settings that help and the ones that do not, and a render-and-look loop. Its script `scripts/diagram.py` (Python 3, no dependencies) checks a diagram, a `.puml` or `.mmd` file or every diagram in a Markdown note, against those rules and renders it to PNG through your PlantUML server or mermaid-cli.
+
+To use it with Claude Code, copy the `skill/plantuml-diagrams` folder to `~/.claude/skills/` or to `.claude/skills/` in a repository.
+
+| Before | After |
+| --- | --- |
+| ![A module diagram with 21 boxes and 37 arrows](docs/images/skill/modules-before.png) | ![The same modules with 12 boxes and 15 arrows](docs/images/skill/modules-after.png) |
+
 ## Development
 
 Use Node.js 24.
@@ -76,6 +86,7 @@ npm run build     # Type-check and build for production
 npm run lint
 npm run typecheck
 npm test
+python3 -m unittest discover -s skill/tests   # Diagram skill script
 ```
 
 The SVG regression test runs in Chrome or Chromium. Set `CHROME_BIN` if your executable is outside the standard Linux paths.
