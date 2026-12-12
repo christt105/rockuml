@@ -7,7 +7,8 @@ import { PlantUmlBlock } from "./plantuml-block";
 import { PlantUmlRenderer } from "./plantuml-renderer";
 import { loadSettings } from "./settings/rockuml-settings";
 
-const { request, read, show, subscribe } = vi.hoisted(() => ({
+const { platform, request, read, show, subscribe } = vi.hoisted(() => ({
+	platform: { isMobile: false },
 	request: vi.fn(),
 	read: vi.fn(),
 	show: vi.fn(),
@@ -21,17 +22,18 @@ const vault = {
 };
 
 function host() {
-	const status = { setText: vi.fn(), hidden: false };
+	const status = { setText: vi.fn(), hidden: false, prepend: vi.fn() };
+	const placeholder = { setCssProps: vi.fn(), replaceWith: vi.fn(), remove: vi.fn() };
 	const element = {
 		ownerDocument: {},
 		addClass: vi.fn(),
-		createDiv: () => status,
+		createDiv: (options: unknown) => options === "rockuml-placeholder" ? placeholder : status,
 		replaceChildren: vi.fn(),
 		append: vi.fn(),
 		closest: vi.fn(),
 		querySelector: vi.fn(),
 	};
-	return { element, status };
+	return { element, status, placeholder };
 }
 
 vi.mock("obsidian", () => {
@@ -44,6 +46,7 @@ vi.mock("obsidian", () => {
 	}
 	return {
 		Component,
+		Platform: platform,
 		Scope: class { register() {} },
 		ItemView: class extends Component {
 			contentEl = host().element;
@@ -64,6 +67,7 @@ vi.mock("./diagram-canvas", () => ({
 		reset() {}
 		setStatus() {}
 		show = show;
+		exportSvg = "export svg";
 	},
 }));
 vi.mock("./diagram-note", () => ({
@@ -87,13 +91,13 @@ beforeEach(() => {
 });
 
 function mountBlock(renderer: PlantUmlRenderer) {
-	const { element, status } = host();
+	const { element, status, placeholder } = host();
 	const block = new PlantUmlBlock(
 		element as unknown as HTMLElement, { sourcePath } as MarkdownPostProcessorContext,
 		{ vault } as unknown as App, source, renderer, vi.fn(), getSettings,
 	);
 	block.onload();
-	return { status, element };
+	return { status, element, placeholder };
 }
 
 function modify(path: string) {
@@ -131,6 +135,29 @@ it("resolves includes relative to the note and refreshes the block and its open 
 	expect(status.hidden).toBe(true);
 });
 
+it("reserves the size of the last render when the block mounts again", async () => {
+	const renderer = new PlantUmlRenderer();
+	const first = mountBlock(renderer);
+	await vi.waitFor(() => expect(first.element.append).toHaveBeenCalledOnce());
+	expect(first.placeholder.setCssProps).not.toHaveBeenCalled();
+
+	const second = mountBlock(renderer);
+	expect(second.status.hidden).toBe(true);
+	expect(second.placeholder.setCssProps).toHaveBeenCalledExactlyOnceWith({ width: "100px", "aspect-ratio": "100 / 100" });
+	await vi.waitFor(() => expect(second.placeholder.replaceWith).toHaveBeenCalledOnce());
+	expect(second.element.append).not.toHaveBeenCalled();
+	expect(second.status.hidden).toBe(true);
+});
+
+it("drops the reserved space when the render fails", async () => {
+	const renderer = new PlantUmlRenderer();
+	renderer.sizes.set(`${sourcePath}\n${source}`, { width: 10, height: 20 });
+	read.mockRejectedValue(new Error("Cannot read file"));
+	const { status, placeholder } = mountBlock(renderer);
+	await vi.waitFor(() => expect(placeholder.remove).toHaveBeenCalledOnce());
+	expect(status.hidden).toBe(false);
+});
+
 it("shows include read errors in the note without sending a partial render", async () => {
 	read.mockRejectedValue(new Error("Cannot read file"));
 	const { status } = mountBlock(new PlantUmlRenderer());
@@ -157,4 +184,35 @@ it("shows the server message with the note line, or the included file", async ()
 	read.mockResolvedValue("x");
 	const plain = lines({}, { lineStart: 10 });
 	await vi.waitFor(() => expect(plain.setText).toHaveBeenCalledWith("The diagram contains a syntax error."));
+});
+
+it("offers the export and copy actions of the note in the viewer tab", async () => {
+	const renderer = new PlantUmlRenderer();
+	const view = new DiagramView({} as WorkspaceLeaf, renderer, getSettings);
+	await view["onOpen"]();
+	const diagram: Diagram = { language: "plantuml", source, sourcePath, noteName: "Architecture", number: 2 };
+	await view.setState({ diagram }, { history: false });
+
+	expect(diagramToolbar).toHaveBeenCalledOnce();
+	const [, , getDiagram, open, , language, actions, renderExport] = vi.mocked(diagramToolbar).mock.calls[0];
+	expect(open).toBeUndefined();
+	expect(language).toBe("plantuml");
+	expect(getDiagram()).toEqual(diagram);
+	expect(actions?.svg()).toBe("export svg");
+	expect(actions?.showNumber()).toBe(true);
+
+	await renderExport?.(text => text.replace("@enduml", "!theme dark\n@enduml"));
+	expect(request).toHaveBeenLastCalledWith(expect.objectContaining({ body: "@startuml\nclass Original\n!theme dark\n@enduml" }));
+
+	await view.setState({}, { history: false });
+	expect(() => getDiagram()).toThrow("The diagram is no longer available.");
+	expect(diagramToolbar).toHaveBeenCalledOnce();
+});
+
+it("lets the viewer join the leaf history only on mobile", () => {
+	const renderer = new PlantUmlRenderer();
+	expect(new DiagramView({} as WorkspaceLeaf, renderer, getSettings).navigation).toBe(false);
+	platform.isMobile = true;
+	expect(new DiagramView({} as WorkspaceLeaf, renderer, getSettings).navigation).toBe(true);
+	platform.isMobile = false;
 });

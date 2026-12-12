@@ -33,9 +33,9 @@ export class DiagramCanvas extends Component {
 	private readonly gestures = new PointerGestures();
 	private readonly search: DiagramSearch;
 
-	constructor(host: HTMLElement) {
+	constructor(host: HTMLElement, controlsHost = host) {
 		super();
-		const controls = createControlGroup(host, "rockuml-view-controls", "Diagram zoom");
+		const controls = createControlGroup(controlsHost, "rockuml-view-controls", "Diagram zoom");
 		const button = (label: string, icon: string, action: () => void) => {
 			const control = controls.createEl("button", { attr: { type: "button", title: label, "aria-label": label } });
 			setIcon(control, icon);

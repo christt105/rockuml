@@ -1,6 +1,7 @@
 import { type App, Notice, Platform } from "obsidian";
 import { downloadBlob } from "./diagram-export";
 import { exportSavedText } from "./export-saved-text";
+import { viewerPane } from "./viewer-pane";
 
 export async function deliverExport(app: App, blob: Blob, name: string, sourcePath: string, doc: Document): Promise<void> {
 	if (!Platform.isMobile) {
@@ -13,6 +14,6 @@ export async function deliverExport(app: App, blob: Blob, name: string, sourcePa
 	notice.messageEl.addClass("mod-clickable");
 	notice.messageEl.addEventListener("click", () => {
 		notice.hide();
-		void app.workspace.getLeaf(true).openFile(file);
+		void app.workspace.getLeaf(viewerPane(Platform.isMobile)).openFile(file);
 	});
 }

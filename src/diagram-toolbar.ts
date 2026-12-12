@@ -84,9 +84,9 @@ export function diagramToolbar(
 		const settings = getSettings();
 		const index = view?.showNumber() === false ? undefined : number;
 		const background = backgroundColor(settings);
-		const noteSvg = getSvg();
+		const fontSource = view ? element : getSvg();
 		const svg = await exportSvg(source, settings, "svg");
-		await deliverExport(app, svgBlob(svg, noteSvg, background), svgExportFileName(noteName, index), sourcePath ?? "", doc);
+		await deliverExport(app, svgBlob(svg, fontSource, background), svgExportFileName(noteName, index), sourcePath ?? "", doc);
 	}));
 	button("Export PNG", "image", control => {
 		const box = control.getBoundingClientRect();

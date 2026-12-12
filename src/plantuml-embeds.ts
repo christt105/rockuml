@@ -1,10 +1,11 @@
-import { Component, type App, type TFile } from "obsidian";
+import { Component, Platform, type App, type TFile } from "obsidian";
 import { PlantUmlEmbed } from "./plantuml-embed";
 import { parsePlantUmlEmbed } from "./plantuml-embed-target";
 import { plantUmlExtensions } from "./plantuml-files";
 import { plantUmlFileViewType } from "./plantuml-file-view";
 import type { PlantUmlRenderer } from "./plantuml-renderer";
 import type { RockUmlSettings } from "./settings/rockuml-settings";
+import { viewerPane } from "./viewer-pane";
 
 const embedSelector = ".internal-embed[src]";
 
@@ -82,7 +83,7 @@ export class PlantUmlEmbeds {
 	}
 
 	private async openFile(file: TFile): Promise<void> {
-		const leaf = this.app.workspace.getLeaf("tab");
+		const leaf = this.app.workspace.getLeaf(viewerPane(Platform.isMobile));
 		await leaf.setViewState({ type: plantUmlFileViewType, state: { file: file.path }, active: true });
 		await this.app.workspace.revealLeaf(leaf);
 	}

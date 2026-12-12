@@ -47,6 +47,22 @@
 	border-bottom: 1px solid var(--background-modifier-border);
 }
 
+.rockuml-view-header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.rockuml-view-header > .rockuml-view-actions {
+	padding: var(--size-2-2);
+}
+
+.rockuml-view-header > .rockuml-view-controls {
+	border-bottom: none;
+}
+
 .rockuml-viewport {
 	position: relative;
 	flex: 1;
@@ -101,6 +117,10 @@
 	display: block;
 	max-width: 100%;
 	height: auto;
+}
+
+.rockuml-plantuml > .rockuml-placeholder {
+	max-width: 100%;
 }
 
 .rockuml-embed > :not(.rockuml-plantuml-embed) {
