@@ -4,6 +4,7 @@ import { encodePlantUml } from "./plantuml-encoding";
 import type { PlantUmlError } from "./plantuml-error";
 import { locatePlantUmlError } from "./plantuml-error-location";
 import { parsePlantUmlSvg, sanitizePlantUmlSvg } from "./plantuml-svg";
+import { DiagramSizeCache } from "./diagram-size-cache";
 
 const unsupportedPost = [404, 405, 415, 501];
 const cacheCapacity = 64;
@@ -74,6 +75,7 @@ export async function loadDiagram(endpoint: string, source: string, signal?: Abo
 }
 
 export class PlantUmlRenderer {
+	readonly sizes = new DiagramSizeCache();
 	private readonly cache = new Map<string, { source: string; response: ReturnType<typeof loadDiagram> }>();
 
 	async render(

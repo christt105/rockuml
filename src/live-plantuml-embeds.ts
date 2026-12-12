@@ -7,7 +7,7 @@ export class LivePlantUmlEmbeds {
 
 	constructor(editor: EditorView, embeds: PlantUmlEmbeds) {
 		this.owner.load();
-		embeds.watch(editor.contentDOM, () => editor.state.field(editorInfoField, false)?.file?.path, this.owner);
+		void embeds.watch(editor.contentDOM, () => editor.state.field(editorInfoField, false)?.file?.path, this.owner);
 	}
 
 	destroy(): void {

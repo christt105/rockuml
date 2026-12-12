@@ -14,7 +14,7 @@ To try a development build, install BRAT from Community plugins and add `christt
 
 ## View and export diagrams
 
-Hover over a rendered Mermaid or PlantUML block, or tab to its toolbar. On touch devices the toolbar is always visible. Use it to open the diagram in a full-width tab, download SVG or PNG, or copy the diagram source. The same controls are available in note embeds.
+Hover over a rendered Mermaid or PlantUML block, or tab to its toolbar. On touch devices the toolbar is always visible. Use it to open the diagram in a full-width tab, download SVG or PNG, or copy the diagram source. The same controls are available in note embeds, and the viewer tab offers the same export and copy actions. On mobile, the viewer opens in the current tab instead of a new one, so the back button returns to the note at the same position.
 
 In the viewer, drag to pan and scroll to zoom around the pointer. The controls fit the diagram to the window, return it to actual size, or zoom in and out. PNG exports are available at 2×, 4×, and 8×. They use SVG text, so HTML formatting in labels can look different from the note. A PNG can have at most 1000 megapixels (1 billion pixels). Scales above that limit are disabled in the menu and show the resulting size; choose a lower scale or export SVG instead. Large PNGs show their progress in the notice, which has a **Cancel** button that stops the export without downloading anything. On mobile, exports are saved in your vault, in your attachment folder, and a notice shows the path; tap it to open the file.
 
