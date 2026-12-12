@@ -7,7 +7,8 @@ import { PlantUmlBlock } from "./plantuml-block";
 import { PlantUmlRenderer } from "./plantuml-renderer";
 import { loadSettings } from "./settings/rockuml-settings";
 
-const { request, read, show, subscribe } = vi.hoisted(() => ({
+const { platform, request, read, show, subscribe } = vi.hoisted(() => ({
+	platform: { isMobile: false },
 	request: vi.fn(),
 	read: vi.fn(),
 	show: vi.fn(),
@@ -21,7 +22,7 @@ const vault = {
 };
 
 function host() {
-	const status = { setText: vi.fn(), hidden: false };
+	const status = { setText: vi.fn(), hidden: false, prepend: vi.fn() };
 	const element = {
 		ownerDocument: {},
 		addClass: vi.fn(),
@@ -44,6 +45,7 @@ vi.mock("obsidian", () => {
 	}
 	return {
 		Component,
+		Platform: platform,
 		Scope: class { register() {} },
 		ItemView: class extends Component {
 			contentEl = host().element;
@@ -64,6 +66,7 @@ vi.mock("./diagram-canvas", () => ({
 		reset() {}
 		setStatus() {}
 		show = show;
+		exportSvg = "export svg";
 	},
 }));
 vi.mock("./diagram-note", () => ({
@@ -157,4 +160,35 @@ it("shows the server message with the note line, or the included file", async ()
 	read.mockResolvedValue("x");
 	const plain = lines({}, { lineStart: 10 });
 	await vi.waitFor(() => expect(plain.setText).toHaveBeenCalledWith("The diagram contains a syntax error."));
+});
+
+it("offers the export and copy actions of the note in the viewer tab", async () => {
+	const renderer = new PlantUmlRenderer();
+	const view = new DiagramView({} as WorkspaceLeaf, renderer, getSettings);
+	await view["onOpen"]();
+	const diagram: Diagram = { language: "plantuml", source, sourcePath, noteName: "Architecture", number: 2 };
+	await view.setState({ diagram }, { history: false });
+
+	expect(diagramToolbar).toHaveBeenCalledOnce();
+	const [, , getDiagram, open, , language, actions, renderExport] = vi.mocked(diagramToolbar).mock.calls[0];
+	expect(open).toBeUndefined();
+	expect(language).toBe("plantuml");
+	expect(getDiagram()).toEqual(diagram);
+	expect(actions?.svg()).toBe("export svg");
+	expect(actions?.showNumber()).toBe(true);
+
+	await renderExport?.(text => text.replace("@enduml", "!theme dark\n@enduml"));
+	expect(request).toHaveBeenLastCalledWith(expect.objectContaining({ body: "@startuml\nclass Original\n!theme dark\n@enduml" }));
+
+	await view.setState({}, { history: false });
+	expect(() => getDiagram()).toThrow("The diagram is no longer available.");
+	expect(diagramToolbar).toHaveBeenCalledOnce();
+});
+
+it("lets the viewer join the leaf history only on mobile", () => {
+	const renderer = new PlantUmlRenderer();
+	expect(new DiagramView({} as WorkspaceLeaf, renderer, getSettings).navigation).toBe(false);
+	platform.isMobile = true;
+	expect(new DiagramView({} as WorkspaceLeaf, renderer, getSettings).navigation).toBe(true);
+	platform.isMobile = false;
 });

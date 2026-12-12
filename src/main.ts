@@ -1,5 +1,5 @@
 import { ViewPlugin } from "@codemirror/view";
-import { MarkdownRenderChild, Plugin } from "obsidian";
+import { MarkdownRenderChild, Platform, Plugin } from "obsidian";
 import type { Diagram } from "./diagram";
 import { LiveMermaid } from "./live-mermaid";
 import { DiagramView, diagramViewType } from "./diagram-view";
@@ -11,6 +11,7 @@ import { PlantUmlRenderer } from "./plantuml-renderer";
 import { ReadingMermaid } from "./reading-mermaid";
 import { RockUmlSettingTab } from "./settings/RockUmlSettingTab";
 import { loadSettings } from "./settings/rockuml-settings";
+import { viewerPane } from "./viewer-pane";
 
 export default class RockUmlPlugin extends Plugin {
 	override settings = loadSettings(undefined);
@@ -24,7 +25,7 @@ export default class RockUmlPlugin extends Plugin {
 		const sources = new WeakMap<Node, string>();
 		const sections = new Map<HTMLElement, ReadingMermaid>();
 		const open = async (diagram: Diagram) => {
-			const leaf = this.app.workspace.getLeaf("tab");
+			const leaf = this.app.workspace.getLeaf(viewerPane(Platform.isMobile));
 			await leaf.setViewState({ type: diagramViewType, state: { diagram }, active: true });
 			await this.app.workspace.revealLeaf(leaf);
 		};
