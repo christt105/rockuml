@@ -10,6 +10,7 @@ import type { PlantUmlRenderer } from "./plantuml-renderer";
 import type { RockUmlSettings } from "./settings/rockuml-settings";
 import { svgSize } from "./svg-size";
 import { VaultPlantUmlIncludes } from "./vault-plantuml-includes";
+import type { DiagramOpener } from "./diagram-opener";
 
 export class PlantUmlBlock extends MarkdownRenderChild {
 	private revision = 0;
@@ -26,7 +27,7 @@ export class PlantUmlBlock extends MarkdownRenderChild {
 		private readonly app: App,
 		private readonly source: string,
 		private readonly renderer: PlantUmlRenderer,
-		private readonly open: (diagram: Diagram) => Promise<void>,
+		private readonly open: DiagramOpener,
 		private readonly getSettings: () => RockUmlSettings,
 	) {
 		super(element);
@@ -45,7 +46,7 @@ export class PlantUmlBlock extends MarkdownRenderChild {
 	}
 
 	private get sizeKey(): string {
-		return `${this.context.sourcePath}\n${this.source}`;
+		return `${this.context.sourcePath}\n${this.source.trimEnd()}`;
 	}
 
 	override onunload(): void {

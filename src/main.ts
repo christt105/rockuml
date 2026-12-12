@@ -1,8 +1,9 @@
 import { ViewPlugin } from "@codemirror/view";
 import { MarkdownRenderChild, Platform, Plugin } from "obsidian";
-import type { Diagram } from "./diagram";
+import type { DiagramOpener } from "./diagram-opener";
 import { LiveMermaid } from "./live-mermaid";
 import { DiagramView, diagramViewType } from "./diagram-view";
+import { editorAnchor, editorOf } from "./editor-anchor";
 import { LivePlantUmlEmbeds } from "./live-plantuml-embeds";
 import { PlantUmlBlock } from "./plantuml-block";
 import { PlantUmlEmbeds } from "./plantuml-embeds";
@@ -13,6 +14,7 @@ import { waitForRender } from "./render-wait";
 import { RockUmlSettingTab } from "./settings/RockUmlSettingTab";
 import { loadSettings } from "./settings/rockuml-settings";
 import { viewerPane } from "./viewer-pane";
+import { ViewerReturn } from "./viewer-return";
 
 export default class RockUmlPlugin extends Plugin {
 	override settings = loadSettings(undefined);
@@ -25,9 +27,17 @@ export default class RockUmlPlugin extends Plugin {
 		registerPlantUmlFiles(this, plantUml, getSettings);
 		const sources = new WeakMap<Node, string>();
 		const sections = new Map<HTMLElement, ReadingMermaid>();
-		const open = async (diagram: Diagram) => {
-			const leaf = this.app.workspace.getLeaf(viewerPane(Platform.isMobile));
+		const returns = new ViewerReturn(this.app, diagramViewType);
+		this.registerEvent(this.app.workspace.on("layout-change", () => returns.onLayoutChange()));
+		const open: DiagramOpener = async (diagram, origin) => {
+			const pane = viewerPane(Platform.isMobile);
+			const editor = pane === false && origin ? editorOf(origin) : null;
+			const anchor = editor && origin ? editorAnchor(editor, origin) : undefined;
+			const leaf = this.app.workspace.getLeaf(pane);
 			await leaf.setViewState({ type: diagramViewType, state: { diagram }, active: true });
+			if (anchor && diagram.sourcePath) {
+				returns.remember(leaf, diagram.sourcePath, anchor);
+			}
 			await this.app.workspace.revealLeaf(leaf);
 		};
 

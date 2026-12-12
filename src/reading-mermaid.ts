@@ -4,6 +4,7 @@ import { diagramToolbar } from "./diagram-toolbar";
 import { diagramBlocks } from "./diagram-blocks";
 import { diagramNote } from "./diagram-note";
 import type { RockUmlSettings } from "./settings/rockuml-settings";
+import type { DiagramOpener } from "./diagram-opener";
 
 const renderedSelector = ".mermaid";
 const sourceSelector = "pre > code.language-mermaid";
@@ -30,7 +31,7 @@ export class ReadingMermaid extends MarkdownRenderChild {
 		private readonly context: MarkdownPostProcessorContext,
 		private readonly app: App,
 		private readonly sources: WeakMap<Node, string>,
-		private readonly open: (diagram: Diagram) => Promise<void>,
+		private readonly open: DiagramOpener,
 		private readonly getSettings: () => RockUmlSettings,
 	) {
 		super(element);

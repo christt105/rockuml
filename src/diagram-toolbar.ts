@@ -3,6 +3,7 @@ import { createControlGroup } from "./control-group";
 import { pngBlob, svgBlob } from "./diagram-export";
 import { deliverExport } from "./export-delivery";
 import type { Diagram, DiagramLanguage } from "./diagram";
+import type { DiagramOpener } from "./diagram-opener";
 import { exportBackgroundColor } from "./export-background";
 import { pngExportFileName, svgExportFileName } from "./export-file-name";
 import { mermaidExportSource } from "./mermaid-export-source";
@@ -19,7 +20,7 @@ export function diagramToolbar(
 	app: App,
 	element: HTMLElement,
 	getDiagram: () => Diagram | Promise<Diagram>,
-	open: ((diagram: Diagram) => Promise<void>) | undefined,
+	open: DiagramOpener | undefined,
 	getSettings: () => RockUmlSettings,
 	language: DiagramLanguage = "mermaid",
 	view?: { svg: () => SVGSVGElement | undefined; showNumber: () => boolean },
@@ -78,7 +79,7 @@ export function diagramToolbar(
 	};
 
 	if (open) {
-		button("Open in tab", "maximize-2", () => run(open));
+		button("Open in tab", "maximize-2", () => run(diagram => open(diagram, element)));
 	}
 	button("Export SVG", "download", () => run(async ({ source, noteName, number, sourcePath }) => {
 		const settings = getSettings();

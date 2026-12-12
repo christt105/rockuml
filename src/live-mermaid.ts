@@ -4,6 +4,7 @@ import type { Diagram } from "./diagram";
 import { diagramToolbar } from "./diagram-toolbar";
 import { diagramBlocks } from "./diagram-blocks";
 import type { RockUmlSettings } from "./settings/rockuml-settings";
+import type { DiagramOpener } from "./diagram-opener";
 
 export class LiveMermaid {
 	private readonly toolbars = new Map<HTMLElement, HTMLElement>();
@@ -12,7 +13,7 @@ export class LiveMermaid {
 	constructor(
 		private readonly app: App,
 		private readonly editor: EditorView,
-		private readonly open: (diagram: Diagram) => Promise<void>,
+		private readonly open: DiagramOpener,
 		private readonly getSettings: () => RockUmlSettings,
 	) {
 		this.observer.observe(editor.contentDOM, { childList: true, subtree: true });
