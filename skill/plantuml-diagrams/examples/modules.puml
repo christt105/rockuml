@@ -1,0 +1,47 @@
+@startuml
+top to bottom direction
+skinparam componentStyle rectangle
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam defaultFontSize 12
+skinparam ArrowColor #555555
+title Which way do the engine modules depend, and where does it loop back?
+
+[GameComposition\nfrom Main and tests] as comp #DCEBFA
+[addons/kipukit_*\neditor plugins] as addons #EEEEEE
+
+package "runtime" as RUN #EEF8EE {
+  [core/flow] as flow
+  [events] as ev
+  [overworld] as ow
+  [battle] as bt
+  [ui] as ui
+  [save] as save
+}
+
+package "state and data" as DATA #FBF6E8 {
+  [monsters, inventory] as mon
+  [data/model\npublic contract] as model
+  [data/registry\nDex, Packs] as reg
+}
+
+[content packs\ndefaults, demo, pokeapi] as content #F8EEF8
+
+comp -down-> RUN : creates, injects
+flow -right-> bt
+ev -right-> ow
+save -up-> ow
+bt -down-> model
+ui -down-> mon
+mon -right-> model
+reg -left-> model
+reg .down.> content : loads packs
+content .up.> model : .tres, pieces
+addons -down-> reg
+addons -down-> ow
+model -[#C00000]up-> bt : loops back
+model -[#C00000]left-> mon : loops back
+ow -[#C00000]left-> ev : loops back
+
+flow -[hidden]down- ui
+@enduml
