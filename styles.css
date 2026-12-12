@@ -119,6 +119,10 @@
 	height: auto;
 }
 
+.rockuml-plantuml > .rockuml-placeholder {
+	max-width: 100%;
+}
+
 .rockuml-embed > :not(.rockuml-plantuml-embed) {
 	display: none;
 }

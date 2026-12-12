@@ -3,6 +3,7 @@ import { type App, editorInfoField, MarkdownRenderChild, type MarkdownPostProces
 import type { Diagram } from "./diagram";
 import { diagramBlocks } from "./diagram-blocks";
 import { diagramNote } from "./diagram-note";
+import { diagramPlaceholder } from "./diagram-placeholder";
 import { diagramToolbar } from "./diagram-toolbar";
 import { plantUmlErrorText } from "./plantuml-error-text";
 import type { PlantUmlRenderer } from "./plantuml-renderer";
@@ -13,6 +14,7 @@ import { VaultPlantUmlIncludes } from "./vault-plantuml-includes";
 export class PlantUmlBlock extends MarkdownRenderChild {
 	private revision = 0;
 	private status!: HTMLElement;
+	private placeholder?: HTMLElement;
 	private readonly includes: VaultPlantUmlIncludes;
 
 	constructor(
@@ -31,7 +33,16 @@ export class PlantUmlBlock extends MarkdownRenderChild {
 	override onload(): void {
 		this.containerEl.addClass("rockuml-plantuml");
 		this.status = this.containerEl.createDiv({ text: "Rendering PlantUML…", attr: { role: "status" } });
+		const size = this.renderer.sizes.get(this.sizeKey);
+		if (size) {
+			this.status.hidden = true;
+			this.placeholder = diagramPlaceholder(this.containerEl, size);
+		}
 		void this.render();
+	}
+
+	private get sizeKey(): string {
+		return `${this.context.sourcePath}\n${this.source}`;
 	}
 
 	override onunload(): void {
@@ -51,12 +62,20 @@ export class PlantUmlBlock extends MarkdownRenderChild {
 			if (revision !== this.revision) {
 				return;
 			}
-			svgSize(svg);
+			const size = svgSize(svg);
 			const previous = element.querySelector(":scope > svg");
 			if (!previous) {
-				element.append(svg);
+				if (this.placeholder) {
+					this.placeholder.replaceWith(svg);
+				} else {
+					element.append(svg);
+				}
 			} else if (!syntaxError) {
 				previous.replaceWith(svg);
+			}
+			this.placeholder = undefined;
+			if (!syntaxError) {
+				this.renderer.sizes.set(this.sizeKey, size);
 			}
 			this.status.hidden = !syntaxError;
 			if (syntaxError) {
@@ -70,6 +89,8 @@ export class PlantUmlBlock extends MarkdownRenderChild {
 			}
 		} catch (error) {
 			if (revision === this.revision) {
+				this.placeholder?.remove();
+				this.placeholder = undefined;
 				this.status.hidden = false;
 				this.status.setText(error instanceof Error ? error.message : "PlantUML could not render this diagram.");
 			}
