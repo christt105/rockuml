@@ -15,6 +15,9 @@ export class PlantUmlBlock extends MarkdownRenderChild {
 	private revision = 0;
 	private status!: HTMLElement;
 	private placeholder?: HTMLElement;
+	private settle!: () => void;
+	/** Settles once the first render has finished, failed or been abandoned. */
+	readonly firstRender = new Promise<void>(resolve => { this.settle = resolve; });
 	private readonly includes: VaultPlantUmlIncludes;
 
 	constructor(
@@ -47,6 +50,7 @@ export class PlantUmlBlock extends MarkdownRenderChild {
 
 	override onunload(): void {
 		this.revision++;
+		this.settle();
 		this.includes.clear();
 		this.containerEl.replaceChildren();
 	}
@@ -93,6 +97,10 @@ export class PlantUmlBlock extends MarkdownRenderChild {
 				this.placeholder = undefined;
 				this.status.hidden = false;
 				this.status.setText(error instanceof Error ? error.message : "PlantUML could not render this diagram.");
+			}
+		} finally {
+			if (revision === this.revision) {
+				this.settle();
 			}
 		}
 	}

@@ -97,7 +97,7 @@ function mountBlock(renderer: PlantUmlRenderer) {
 		{ vault } as unknown as App, source, renderer, vi.fn(), getSettings,
 	);
 	block.onload();
-	return { status, element, placeholder };
+	return { status, element, placeholder, block };
 }
 
 function modify(path: string) {
@@ -147,6 +147,20 @@ it("reserves the size of the last render when the block mounts again", async () 
 	await vi.waitFor(() => expect(second.placeholder.replaceWith).toHaveBeenCalledOnce());
 	expect(second.element.append).not.toHaveBeenCalled();
 	expect(second.status.hidden).toBe(true);
+});
+
+it("settles its first render once the diagram is in place", async () => {
+	const appended: number[] = [];
+	const { element, block } = mountBlock(new PlantUmlRenderer());
+	await block.firstRender.then(() => appended.push(element.append.mock.calls.length));
+	expect(appended).toEqual([1]);
+});
+
+it("settles its first render when it unloads before the server answers", async () => {
+	request.mockReturnValue(new Promise(() => undefined));
+	const { block } = mountBlock(new PlantUmlRenderer());
+	block.onunload();
+	await expect(block.firstRender).resolves.toBeUndefined();
 });
 
 it("drops the reserved space when the render fails", async () => {

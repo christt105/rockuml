@@ -9,6 +9,7 @@ import { PlantUmlEmbeds } from "./plantuml-embeds";
 import { registerPlantUmlFiles } from "./plantuml-files";
 import { PlantUmlRenderer } from "./plantuml-renderer";
 import { ReadingMermaid } from "./reading-mermaid";
+import { waitForRender } from "./render-wait";
 import { RockUmlSettingTab } from "./settings/RockUmlSettingTab";
 import { loadSettings } from "./settings/rockuml-settings";
 import { viewerPane } from "./viewer-pane";
@@ -32,7 +33,9 @@ export default class RockUmlPlugin extends Plugin {
 
 		this.registerView(diagramViewType, leaf => new DiagramView(leaf, plantUml, getSettings));
 		this.registerMarkdownCodeBlockProcessor("plantuml", (source, element, context) => {
-			context.addChild(new PlantUmlBlock(element, context, this.app, source, plantUml, open, getSettings));
+			const block = new PlantUmlBlock(element, context, this.app, source, plantUml, open, getSettings);
+			context.addChild(block);
+			return waitForRender(block.firstRender);
 		});
 		this.registerEditorExtension(ViewPlugin.define(editor => new LiveMermaid(this.app, editor, open, getSettings)));
 		const embeds = new PlantUmlEmbeds(this.app, plantUml, getSettings);
@@ -41,7 +44,7 @@ export default class RockUmlPlugin extends Plugin {
 			if (PlantUmlEmbeds.hasEmbed(element)) {
 				const owner = new MarkdownRenderChild(element);
 				context.addChild(owner);
-				embeds.watch(element, () => context.sourcePath, owner);
+				return waitForRender(embeds.watch(element, () => context.sourcePath, owner));
 			}
 		});
 		this.registerMarkdownPostProcessor((element, context) => {

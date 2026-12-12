@@ -15,6 +15,9 @@ export class PlantUmlEmbed extends Component {
 	private revision = 0;
 	private status!: HTMLElement;
 	private placeholder?: HTMLElement;
+	private settle!: () => void;
+	/** Settles once the first render has finished, failed or been abandoned. */
+	readonly firstRender = new Promise<void>(resolve => { this.settle = resolve; });
 	private number = 1;
 	private source = "";
 	private readonly includes: VaultPlantUmlIncludes;
@@ -57,6 +60,7 @@ export class PlantUmlEmbed extends Component {
 
 	override onunload(): void {
 		this.revision++;
+		this.settle();
 		this.includes.clear();
 		this.container.remove();
 		if (!this.embed.querySelector(":scope > .rockuml-plantuml-embed")) {
@@ -110,6 +114,10 @@ export class PlantUmlEmbed extends Component {
 		} catch (error) {
 			if (revision === this.revision) {
 				this.showError(error instanceof Error ? error.message : "PlantUML could not render this diagram.");
+			}
+		} finally {
+			if (revision === this.revision) {
+				this.settle();
 			}
 		}
 	}
