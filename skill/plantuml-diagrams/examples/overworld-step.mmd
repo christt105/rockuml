@@ -1,0 +1,23 @@
+---
+title: How does a step on the overworld reach MapController, and what does it drive?
+---
+flowchart TD
+  mc[MapController]
+  entity[Entity<br>Player, Actor]
+  bus[EventBus autoload]
+  flow[GameFlow]
+  subgraph pieces[overworld pieces]
+    direction LR
+    step[StepRule]
+    enc[WildEncounters]
+    stream[MapStreaming<br>ArrivalProbe]
+    terrain[TerrainEffects]
+    map[Map, WorldData]
+  end
+  mc -. injects deps .-> entity
+  entity -. step signals .-> bus
+  bus -. signals .-> mc
+  mc -->|uses| pieces
+  entity -->|try_move_to| step
+  enc -->|start_battle| flow
+  mc -->|hold, release| flow

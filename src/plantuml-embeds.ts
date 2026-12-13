@@ -1,10 +1,11 @@
-import { Component, type App, type TFile } from "obsidian";
+import { Component, Platform, type App, type TFile } from "obsidian";
 import { PlantUmlEmbed } from "./plantuml-embed";
 import { parsePlantUmlEmbed } from "./plantuml-embed-target";
 import { plantUmlExtensions } from "./plantuml-files";
 import { plantUmlFileViewType } from "./plantuml-file-view";
 import type { PlantUmlRenderer } from "./plantuml-renderer";
 import type { RockUmlSettings } from "./settings/rockuml-settings";
+import { viewerPane } from "./viewer-pane";
 
 const embedSelector = ".internal-embed[src]";
 
@@ -25,13 +26,17 @@ export class PlantUmlEmbeds {
 		return element.matches(embedSelector) || element.querySelector(embedSelector) !== null;
 	}
 
-	/** Mounts diagrams for the embeds under `root` now and as Obsidian adds or rewrites them, until `owner` unloads. */
-	watch(root: HTMLElement, sourcePath: () => string | undefined, owner: Component): void {
+	/**
+	 * Mounts diagrams for the embeds under `root` now and as Obsidian adds or rewrites them, until `owner` unloads.
+	 * Resolves once the embeds found now have rendered for the first time.
+	 */
+	watch(root: HTMLElement, sourcePath: () => string | undefined, owner: Component): Promise<void> {
 		const scan = (element: Element) => {
+			const embeds = Array.from(element.querySelectorAll<HTMLElement>(embedSelector));
 			if (element.matches(embedSelector)) {
-				this.mount(element as HTMLElement, sourcePath(), owner);
+				embeds.unshift(element as HTMLElement);
 			}
-			element.querySelectorAll<HTMLElement>(embedSelector).forEach(embed => this.mount(embed, sourcePath(), owner));
+			return embeds.map(embed => this.mount(embed, sourcePath(), owner));
 		};
 		const observer = new MutationObserver(records => {
 			for (const record of records) {
@@ -46,7 +51,8 @@ export class PlantUmlEmbeds {
 		});
 		observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["src"] });
 		owner.register(() => observer.disconnect());
-		scan(root);
+		const rendered = scan(root).flatMap(embed => embed ? [embed.firstRender] : []);
+		return Promise.all(rendered).then(() => undefined);
 	}
 
 	private release(removed: Element, owner: Component): void {
@@ -61,28 +67,29 @@ export class PlantUmlEmbeds {
 		}
 	}
 
-	private mount(embed: HTMLElement, sourcePath: string | undefined, owner: Component): void {
+	private mount(embed: HTMLElement, sourcePath: string | undefined, owner: Component): PlantUmlEmbed | undefined {
 		const src = embed.getAttribute("src") ?? "";
 		const existing = this.mounted.get(embed);
 		if (existing?.src === src && existing.container.parentElement === embed) {
-			return;
+			return existing;
 		}
 		existing?.unload();
 		this.mounted.delete(embed);
 		const target = parsePlantUmlEmbed(src, plantUmlExtensions);
 		const file = target && sourcePath !== undefined ? this.app.metadataCache.getFirstLinkpathDest(target.path, sourcePath) : null;
 		if (!target || !file || !plantUmlExtensions.includes(file.extension.toLowerCase())) {
-			return;
+			return undefined;
 		}
 		const child = new PlantUmlEmbed(
 			embed, src, this.app, file, target.subpath, this.renderer, opened => this.openFile(opened), this.getSettings,
 		);
 		this.mounted.set(embed, child);
 		owner.addChild(child);
+		return child;
 	}
 
 	private async openFile(file: TFile): Promise<void> {
-		const leaf = this.app.workspace.getLeaf("tab");
+		const leaf = this.app.workspace.getLeaf(viewerPane(Platform.isMobile));
 		await leaf.setViewState({ type: plantUmlFileViewType, state: { file: file.path }, active: true });
 		await this.app.workspace.revealLeaf(leaf);
 	}

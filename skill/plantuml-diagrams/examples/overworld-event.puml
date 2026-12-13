@@ -1,0 +1,34 @@
+@startuml
+top to bottom direction
+skinparam componentStyle rectangle
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam defaultFontSize 12
+skinparam ArrowColor #555555
+title How does an actor's event script run, and what can it touch?
+
+[Actor] as actor
+[MapController] as mc #CFE9CF
+[Behaviour\nactive page] as beh
+[EventCompiler\nKipuScript] as compiler
+[EventAction] as action
+[EventCondition] as cond
+[EventContext] as ctx #EEF4FB
+[EventReadContext\nread only] as rctx #EEF4FB
+[GameSession] as session
+[GameUI] as ui
+
+actor -down-> beh : active page
+beh -right-> compiler : source
+beh -down-> action : execute
+mc -down-> ctx : builds per script
+action -down-> ctx
+cond -down-> rctx : is_met
+ctx -down-> session
+ctx -down-> ui
+rctx -down-> session : reads vars
+action .[#C77700].> mc : overworld_of
+action .[#C77700].> ui : ui_of
+
+action -[hidden]right- cond
+@enduml

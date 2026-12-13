@@ -3,6 +3,7 @@ import { type App, editorInfoField, MarkdownRenderChild, type MarkdownPostProces
 import type { Diagram } from "./diagram";
 import { diagramBlocks } from "./diagram-blocks";
 import { diagramNote } from "./diagram-note";
+import { diagramPlaceholder } from "./diagram-placeholder";
 import { diagramToolbar } from "./diagram-toolbar";
 import { hasPlantUmlContent } from "./plantuml-content";
 import { plantUmlErrorText } from "./plantuml-error-text";
@@ -10,10 +11,15 @@ import type { PlantUmlRenderer } from "./plantuml-renderer";
 import type { RockUmlSettings } from "./settings/rockuml-settings";
 import { svgSize } from "./svg-size";
 import { VaultPlantUmlIncludes } from "./vault-plantuml-includes";
+import type { DiagramOpener } from "./diagram-opener";
 
 export class PlantUmlBlock extends MarkdownRenderChild {
 	private revision = 0;
 	private status!: HTMLElement;
+	private placeholder?: HTMLElement;
+	private settle!: () => void;
+	/** Settles once the first render has finished, failed or been abandoned. */
+	readonly firstRender = new Promise<void>(resolve => { this.settle = resolve; });
 	private readonly includes: VaultPlantUmlIncludes;
 
 	constructor(
@@ -22,7 +28,7 @@ export class PlantUmlBlock extends MarkdownRenderChild {
 		private readonly app: App,
 		private readonly source: string,
 		private readonly renderer: PlantUmlRenderer,
-		private readonly open: (diagram: Diagram) => Promise<void>,
+		private readonly open: DiagramOpener,
 		private readonly getSettings: () => RockUmlSettings,
 	) {
 		super(element);
@@ -32,11 +38,21 @@ export class PlantUmlBlock extends MarkdownRenderChild {
 	override onload(): void {
 		this.containerEl.addClass("rockuml-plantuml");
 		this.status = this.containerEl.createDiv({ text: "Rendering PlantUML…", attr: { role: "status" } });
+		const size = this.renderer.sizes.get(this.sizeKey);
+		if (size) {
+			this.status.hidden = true;
+			this.placeholder = diagramPlaceholder(this.containerEl, size);
+		}
 		void this.render();
+	}
+
+	private get sizeKey(): string {
+		return `${this.context.sourcePath}\n${this.source.trimEnd()}`;
 	}
 
 	override onunload(): void {
 		this.revision++;
+		this.settle();
 		this.includes.clear();
 		this.containerEl.replaceChildren();
 	}
@@ -59,12 +75,20 @@ export class PlantUmlBlock extends MarkdownRenderChild {
 			if (revision !== this.revision) {
 				return;
 			}
-			svgSize(svg);
+			const size = svgSize(svg);
 			const previous = element.querySelector(":scope > svg");
 			if (!previous) {
-				element.append(svg);
+				if (this.placeholder) {
+					this.placeholder.replaceWith(svg);
+				} else {
+					element.append(svg);
+				}
 			} else if (!syntaxError) {
 				previous.replaceWith(svg);
+			}
+			this.placeholder = undefined;
+			if (!syntaxError) {
+				this.renderer.sizes.set(this.sizeKey, size);
 			}
 			this.status.hidden = !syntaxError;
 			if (syntaxError) {
@@ -78,8 +102,14 @@ export class PlantUmlBlock extends MarkdownRenderChild {
 			}
 		} catch (error) {
 			if (revision === this.revision) {
+				this.placeholder?.remove();
+				this.placeholder = undefined;
 				this.status.hidden = false;
 				this.status.setText(error instanceof Error ? error.message : "PlantUML could not render this diagram.");
+			}
+		} finally {
+			if (revision === this.revision) {
+				this.settle();
 			}
 		}
 	}

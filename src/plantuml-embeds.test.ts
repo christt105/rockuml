@@ -13,6 +13,8 @@ vi.mock("./plantuml-embed", () => ({
 	PlantUmlEmbed: class {
 		container = { parentElement: undefined as unknown };
 		unload = vi.fn();
+		finish!: () => void;
+		firstRender = new Promise<void>(resolve => { this.finish = resolve; });
 		constructor(readonly embed: unknown, readonly src: string) {
 			this.container.parentElement = embed;
 			created.push(this);
@@ -52,4 +54,25 @@ it("unloads the embed of a detached element", () => {
 	expect(removeChild).toHaveBeenCalledWith(created[0]);
 	internals.release(wrapper, owner);
 	expect(removeChild).toHaveBeenCalledTimes(1);
+});
+
+it("resolves the watch once the embeds found have rendered", async () => {
+	vi.stubGlobal("MutationObserver", class { observe() {} disconnect() {} });
+	created.length = 0;
+	const embeds = new PlantUmlEmbeds(
+		{ metadataCache: { getFirstLinkpathDest: () => ({ extension: "puml" }) } } as unknown as App,
+		{} as PlantUmlRenderer, () => ({}) as never,
+	);
+	const root = new FakeElement([new FakeElement(), new FakeElement()]);
+	const owner = { register: vi.fn(), addChild: vi.fn() } as unknown as Component;
+	const watched = vi.fn();
+	void embeds.watch(root as unknown as HTMLElement, () => "note.md", owner).then(watched);
+	expect(created).toHaveLength(2);
+	const [first, second] = created as unknown as { finish: () => void }[];
+	first.finish();
+	await Promise.resolve();
+	expect(watched).not.toHaveBeenCalled();
+	second.finish();
+	await vi.waitFor(() => expect(watched).toHaveBeenCalledOnce());
+	vi.unstubAllGlobals();
 });
