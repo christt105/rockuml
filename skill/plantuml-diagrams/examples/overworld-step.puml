@@ -1,0 +1,33 @@
+@startuml
+top to bottom direction
+skinparam componentStyle rectangle
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam defaultFontSize 12
+skinparam ArrowColor #555555
+title How does a step on the overworld reach MapController, and what does it drive?
+
+[Entity\nPlayer, Actor] as entity
+[EventBus\nautoload] as bus #FFE2B8
+[MapController] as mc #CFE9CF
+[GameFlow] as flow #FFE2B8
+
+package "overworld pieces" as pieces #EEF8EE {
+  [StepRule] as step
+  [WildEncounters] as enc
+  [MapStreaming\nArrivalProbe] as stream
+  [TerrainEffects] as terrain
+  [Map, WorldData] as map
+}
+
+entity ..> bus : step signals
+bus ..> mc : signals
+mc ..> entity : injects deps
+mc -down-> pieces : uses
+entity -down-> step : try_move_to
+enc -down-> flow : start_battle
+mc -right-> flow : hold, release
+
+step -[hidden]right- enc
+stream -[hidden]right- terrain
+@enduml

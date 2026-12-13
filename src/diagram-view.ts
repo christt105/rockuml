@@ -1,6 +1,7 @@
-import { ItemView, Scope, type ViewStateResult, type WorkspaceLeaf } from "obsidian";
+import { ItemView, Platform, Scope, type ViewStateResult, type WorkspaceLeaf } from "obsidian";
 import type { Diagram } from "./diagram";
 import { DiagramCanvas } from "./diagram-canvas";
+import { diagramToolbar } from "./diagram-toolbar";
 import { diagramFromState } from "./diagram-view-state";
 import { diagramViewTitle } from "./diagram-view-title";
 import { registerSearchKeys } from "./search-keys";
@@ -15,6 +16,8 @@ export const diagramViewType = "rockuml-mermaid";
 
 export class DiagramView extends ItemView {
 	private canvas!: DiagramCanvas;
+	private header!: HTMLElement;
+	private actions?: HTMLElement;
 	private includes!: VaultPlantUmlIncludes;
 	private diagram?: Diagram;
 	private revision = 0;
@@ -25,6 +28,7 @@ export class DiagramView extends ItemView {
 		private readonly getSettings: () => RockUmlSettings,
 	) {
 		super(leaf);
+		this.navigation = Platform.isMobile;
 	}
 
 	override getViewType(): string {
@@ -43,7 +47,8 @@ export class DiagramView extends ItemView {
 		this.contentEl.addClass("rockuml-view");
 		this.scope = new Scope(this.app.scope);
 		registerSearchKeys(this.scope, () => this.canvas);
-		this.canvas = this.addChild(new DiagramCanvas(this.contentEl));
+		this.header = this.contentEl.createDiv("rockuml-view-header");
+		this.canvas = this.addChild(new DiagramCanvas(this.contentEl, this.header));
 		this.includes = this.addChild(new VaultPlantUmlIncludes(this.app.vault, () => { void this.refresh(); }));
 		this.canvas.setStatus("Open a diagram from a note.");
 		return Promise.resolve();
@@ -69,6 +74,7 @@ export class DiagramView extends ItemView {
 		const revision = ++this.revision;
 		this.includes.clear();
 		this.canvas.reset();
+		this.showActions(diagram);
 		this.canvas.setStatus(diagram ? "Rendering diagram…" : "Open a diagram from a note.");
 		await super.setState(state, result);
 		if (revision === this.revision) {
@@ -98,13 +104,35 @@ export class DiagramView extends ItemView {
 		}
 	}
 
+	private showActions(diagram: Diagram | undefined): void {
+		this.actions?.remove();
+		this.actions = undefined;
+		if (!diagram) {
+			return;
+		}
+		this.actions = diagramToolbar(this.app, this.header, () => {
+			if (this.diagram !== diagram) {
+				throw new Error("The diagram is no longer available.");
+			}
+			return diagram;
+		}, undefined, this.getSettings, diagram.language, {
+			svg: () => this.canvas.exportSvg,
+			showNumber: () => true,
+		}, transform => this.renderPlantUml(diagram, transform));
+		this.header.prepend(this.actions);
+	}
+
 	private async render(diagram: Diagram): Promise<{ svg: SVGSVGElement; syntaxError?: boolean; error?: PlantUmlError }> {
 		if (diagram.language === "mermaid") {
 			return { svg: await renderMermaid(diagram.source, this.contentEl) };
 		}
+		return this.renderPlantUml(diagram);
+	}
+
+	private renderPlantUml(diagram: Diagram, transform?: (source: string) => string) {
 		const path = diagram.sourcePath;
 		return this.plantUml.render(diagram.source, this.getSettings().plantUmlServerUrl, this.contentEl.ownerDocument,
-			path ? source => this.includes.expand(source, path) : undefined,
+			path ? source => this.includes.expand(source, path) : undefined, transform,
 		);
 	}
 }

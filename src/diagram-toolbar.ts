@@ -3,6 +3,7 @@ import { createControlGroup } from "./control-group";
 import { pngBlob, svgBlob } from "./diagram-export";
 import { deliverExport } from "./export-delivery";
 import type { Diagram, DiagramLanguage } from "./diagram";
+import type { DiagramOpener } from "./diagram-opener";
 import { exportBackgroundColor } from "./export-background";
 import { pngExportFileName, svgExportFileName } from "./export-file-name";
 import { mermaidExportSource } from "./mermaid-export-source";
@@ -19,7 +20,7 @@ export function diagramToolbar(
 	app: App,
 	element: HTMLElement,
 	getDiagram: () => Diagram | Promise<Diagram>,
-	open: ((diagram: Diagram) => Promise<void>) | undefined,
+	open: DiagramOpener | undefined,
 	getSettings: () => RockUmlSettings,
 	language: DiagramLanguage = "mermaid",
 	view?: { svg: () => SVGSVGElement | undefined; showNumber: () => boolean },
@@ -78,15 +79,15 @@ export function diagramToolbar(
 	};
 
 	if (open) {
-		button("Open in tab", "maximize-2", () => run(open));
+		button("Open in tab", "maximize-2", () => run(diagram => open(diagram, element)));
 	}
 	button("Export SVG", "download", () => run(async ({ source, noteName, number, sourcePath }) => {
 		const settings = getSettings();
 		const index = view?.showNumber() === false ? undefined : number;
 		const background = backgroundColor(settings);
-		const noteSvg = getSvg();
+		const fontSource = view ? element : getSvg();
 		const svg = await exportSvg(source, settings, "svg");
-		await deliverExport(app, svgBlob(svg, noteSvg, background), svgExportFileName(noteName, index), sourcePath ?? "", doc);
+		await deliverExport(app, svgBlob(svg, fontSource, background), svgExportFileName(noteName, index), sourcePath ?? "", doc);
 	}));
 	button("Export PNG", "image", control => {
 		const box = control.getBoundingClientRect();

@@ -1,5 +1,6 @@
 import { Component, type App, type TFile } from "obsidian";
 import type { Diagram } from "./diagram";
+import { diagramPlaceholder } from "./diagram-placeholder";
 import { diagramToolbar } from "./diagram-toolbar";
 import { selectPlantUmlDiagram } from "./plantuml-embed-target";
 import { plantUmlErrorText } from "./plantuml-error-text";
@@ -13,6 +14,10 @@ export class PlantUmlEmbed extends Component {
 	readonly container: HTMLElement;
 	private revision = 0;
 	private status!: HTMLElement;
+	private placeholder?: HTMLElement;
+	private settle!: () => void;
+	/** Settles once the first render has finished, failed or been abandoned. */
+	readonly firstRender = new Promise<void>(resolve => { this.settle = resolve; });
 	private number = 1;
 	private source = "";
 	private readonly includes: VaultPlantUmlIncludes;
@@ -35,6 +40,11 @@ export class PlantUmlEmbed extends Component {
 	override onload(): void {
 		this.embed.addClass("rockuml-embed");
 		this.status = this.container.createDiv({ text: "Rendering PlantUML…", attr: { role: "status" } });
+		const size = this.renderer.sizes.get(this.sizeKey);
+		if (size) {
+			this.status.hidden = true;
+			this.placeholder = diagramPlaceholder(this.container, size);
+		}
 		this.registerDomEvent(this.container, "click", event => event.stopPropagation());
 		this.registerEvent(this.app.vault.on("modify", file => {
 			if (file.path === this.file.path) {
@@ -44,8 +54,13 @@ export class PlantUmlEmbed extends Component {
 		void this.render();
 	}
 
+	private get sizeKey(): string {
+		return `${this.file.path}#${this.subpath}`;
+	}
+
 	override onunload(): void {
 		this.revision++;
+		this.settle();
 		this.includes.clear();
 		this.container.remove();
 		if (!this.embed.querySelector(":scope > .rockuml-plantuml-embed")) {
@@ -75,12 +90,20 @@ export class PlantUmlEmbed extends Component {
 			if (revision !== this.revision) {
 				return;
 			}
-			svgSize(svg);
+			const size = svgSize(svg);
 			const previous = container.querySelector(":scope > svg");
 			if (!previous) {
-				container.append(svg);
+				if (this.placeholder) {
+					this.placeholder.replaceWith(svg);
+				} else {
+					container.append(svg);
+				}
 			} else if (!syntaxError) {
 				previous.replaceWith(svg);
+			}
+			this.placeholder = undefined;
+			if (!syntaxError) {
+				this.renderer.sizes.set(this.sizeKey, size);
 			}
 			this.status.hidden = !syntaxError;
 			if (syntaxError) {
@@ -92,10 +115,16 @@ export class PlantUmlEmbed extends Component {
 			if (revision === this.revision) {
 				this.showError(error instanceof Error ? error.message : "PlantUML could not render this diagram.");
 			}
+		} finally {
+			if (revision === this.revision) {
+				this.settle();
+			}
 		}
 	}
 
 	private showError(message: string): void {
+		this.placeholder?.remove();
+		this.placeholder = undefined;
 		this.container.querySelector(":scope > svg")?.remove();
 		this.container.querySelector(":scope > .rockuml-toolbar")?.remove();
 		this.status.hidden = false;
