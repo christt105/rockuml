@@ -33,11 +33,13 @@ jobs:
       - name: Build preview version
         id: version
         env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR: ${{ github.event.pull_request.number }}
-          RUN: ${{ github.run_number }}
         run: |
-          base=$(node -p "const v=require('./manifest.json').version.split('.'); v[0]+'.'+(Number(v[1])+1)+'.0'")
-          version="$base-beta.$RUN.pr$PR"
+          base=$(gh release list --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName // empty')
+          base=${base:-0.0.0}
+          k=$(gh release list --limit 1000 --json tagName --jq "[.[].tagName | select(test(\"-pr$PR\\\\.[0-9]+$\"))] | length")
+          version="$base-pr$PR.$k"
           node -e "
             const fs = require('fs');
             const manifest = JSON.parse(fs.readFileSync('manifest.json', 'utf8'));
@@ -46,12 +48,12 @@ jobs:
           " "$version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-      - name: Replace previous preview release
+      - name: Delete legacy preview releases
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR: ${{ github.event.pull_request.number }}
         run: |
-          for tag in $(gh release list --limit 100 --json tagName --jq ".[].tagName | select(endswith(\".pr$PR\"))"); do
+          for tag in $(gh release list --limit 1000 --json tagName --jq ".[].tagName | select(test(\"-beta\\\\.[0-9]+\\\\.pr$PR$\"))"); do
             gh release delete "$tag" --cleanup-tag --yes
           done
 
@@ -68,8 +70,8 @@ jobs:
             --prerelease \
             --notes "Preview build of pull request #$PR.
 
-          Install with BRAT: add \`${{ github.repository }}\` and either enable pre-releases, or pin the version \`$VERSION\`.
-          This release is replaced on every push to the pull request."
+          Install with BRAT: add \`${{ github.repository }}\` with a frozen version and pin \`$VERSION\`.
+          Builds of a pull request are kept until it is closed."
 
       - name: Comment install instructions
         env:
@@ -77,6 +79,8 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
           PR: ${{ github.event.pull_request.number }}
         run: |
+          builds=$(gh release list --limit 1000 --json tagName --jq "[.[].tagName | select(test(\"-pr$PR\\\\.[0-9]+$\"))] | sort_by(split(\".\") | last | tonumber) | reverse | .[]")
+          list=$(for tag in $builds; do echo "- [\`$tag\`](https://github.com/${{ github.repository }}/releases/tag/$tag)"; done)
           body=$(cat <<EOF
           <!-- brat-preview -->
           ### Test this PR with BRAT
@@ -85,9 +89,12 @@ jobs:
 
           1. In BRAT, *Add beta plugin with frozen version*.
           2. Repository: \`${{ github.repository }}\`
-          3. Version: \`$VERSION\`
+          3. Version: pick one of the builds below, the latest is first.
 
-          Already added? *Check for updates* picks up new builds if pre-releases are enabled for this plugin; with a frozen version, re-add it with the tag above. Every push to this pull request replaces the preview release.
+          Preview builds are not installed by BRAT's latest-version mode, so they need a frozen version. Each push to this pull request adds a new build and keeps the previous ones; all of them are deleted when the pull request is closed.
+
+          Builds:
+          $list
           EOF
           )
           existing=$(gh api "repos/${{ github.repository }}/issues/$PR/comments" \
@@ -112,6 +119,6 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR: ${{ github.event.pull_request.number }}
         run: |
-          for tag in $(gh release list --limit 100 --json tagName --jq ".[].tagName | select(endswith(\".pr$PR\"))"); do
+          for tag in $(gh release list --limit 1000 --json tagName --jq ".[].tagName | select(test(\"-pr$PR\\\\.[0-9]+$|-beta\\\\.[0-9]+\\\\.pr$PR$\"))"); do
             gh release delete "$tag" --cleanup-tag --yes
           done
