@@ -10,7 +10,7 @@ View, navigate, and export Mermaid and PlantUML diagrams in Obsidian. Open any d
 
 Open **Settings → Community plugins → Browse**, search for **RockUML**, then install and enable it.
 
-To try a development build, install BRAT from Community plugins and add `christt105/rockuml` as a beta plugin. For a pull request build, use **Add beta plugin with frozen version** and enter the preview version from the pull request.
+To try a development build, install BRAT from Community plugins and add `christt105/rockuml` as a beta plugin. For a pull request build, use **Add beta plugin with frozen version** and pick one of the preview versions listed in the pull request comment, such as `1.0.1-pr28.0`. Preview builds are not installed by BRAT's latest-version mode.
 
 ## View and export diagrams
 
