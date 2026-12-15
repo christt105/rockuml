@@ -5,6 +5,7 @@ import { diagramBlocks } from "./diagram-blocks";
 import { diagramNote } from "./diagram-note";
 import { diagramPlaceholder } from "./diagram-placeholder";
 import { diagramToolbar } from "./diagram-toolbar";
+import { hasPlantUmlContent } from "./plantuml-content";
 import { plantUmlErrorText } from "./plantuml-error-text";
 import type { PlantUmlRenderer } from "./plantuml-renderer";
 import type { RockUmlSettings } from "./settings/rockuml-settings";
@@ -59,6 +60,13 @@ export class PlantUmlBlock extends MarkdownRenderChild {
 	private async render(): Promise<void> {
 		const element = this.containerEl;
 		const revision = ++this.revision;
+		if (!hasPlantUmlContent(this.source)) {
+			element.querySelector(":scope > svg")?.remove();
+			element.querySelector(":scope > .rockuml-toolbar")?.remove();
+			this.status.hidden = false;
+			this.status.setText("This block has no diagram content.");
+			return;
+		}
 		try {
 			const { svg, syntaxError, error: diagramError } = await this.renderer.render(
 				this.source, this.getSettings().plantUmlServerUrl, element.ownerDocument,
