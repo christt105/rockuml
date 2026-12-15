@@ -9,6 +9,10 @@ import { viewerPane } from "./viewer-pane";
 
 const embedSelector = ".internal-embed[src]";
 
+function isElement(node: Node): node is Element {
+	return node.nodeType === Node.ELEMENT_NODE;
+}
+
 /**
  * Replaces the generic file embed Obsidian creates for `![[x.puml]]` with a rendered diagram.
  * Uses only public API: the elements Obsidian creates are observed and decorated.
@@ -40,13 +44,13 @@ export class PlantUmlEmbeds {
 		};
 		const observer = new MutationObserver(records => {
 			for (const record of records) {
-				const target = record.target.instanceOf(Element) ? record.target : record.target.parentElement;
+				const target = isElement(record.target) ? record.target : record.target.parentElement;
 				const embed = target?.closest<HTMLElement>(embedSelector);
 				if (embed) {
 					this.mount(embed, sourcePath(), owner);
 				}
-				record.removedNodes.forEach(node => node.instanceOf(Element) && this.release(node, owner));
-				record.addedNodes.forEach(node => node.instanceOf(Element) && scan(node));
+				record.removedNodes.forEach(node => isElement(node) && this.release(node, owner));
+				record.addedNodes.forEach(node => isElement(node) && scan(node));
 			}
 		});
 		observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["src"] });
