@@ -71,7 +71,7 @@ export class ReadingMermaid extends MarkdownRenderChild {
 			}
 		}
 		for (const element of diagrams) {
-			if (!this.toolbars.has(element)) {
+			if (!element.querySelector(":scope > .rockuml-toolbar")) {
 				this.toolbars.set(element, diagramToolbar(this.app, element, () => this.getDiagram(element), this.open, this.getSettings));
 			}
 		}
