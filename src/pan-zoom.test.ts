@@ -1,5 +1,5 @@
-import { expect, it } from "vitest";
-import { boundedScale, centerOnRect, fitDiagram, pan, similarDiagramSize, zoomAt } from "./pan-zoom";
+import { describe, expect, it } from "vitest";
+import { boundedScale, centerOnRect, fitDiagram, pan, similarDiagramSize, zoomAt, tapZoom } from "./pan-zoom";
 
 it("keeps the diagram point below the cursor fixed when zooming", () => {
 	const transform = { x: 10, y: -10, scale: 0.5 };
@@ -51,4 +51,33 @@ it("never zooms out when already closer than the readable size", () => {
 it("keeps a long label inside the viewport and caps the zoom", () => {
 	expect(centerOnRect({ width: 800, height: 600 }, { x: 0, y: 0, width: 1440, height: 8 }, { x: 0, y: 0, scale: 0.01 }, 0.01).scale).toBe(0.5);
 	expect(centerOnRect({ width: 800, height: 600 }, { x: 0, y: 0, width: 1, height: 0.1 }, { x: 0, y: 0, scale: 1 }, 0.01).scale).toBe(16);
+});
+
+describe("tapZoom", () => {
+	const fit = { x: 20, y: 40, scale: 0.5 };
+
+	it("doubles the scale of a fitted diagram and keeps the tapped point in place", () => {
+		const zoomed = tapZoom(fit, { x: 100, y: 200 }, fit);
+		expect(zoomed).toEqual({ x: -60, y: -120, scale: 1 });
+		expect((100 - zoomed.x) / zoomed.scale).toBe((100 - fit.x) / fit.scale);
+		expect((200 - zoomed.y) / zoomed.scale).toBe((200 - fit.y) / fit.scale);
+	});
+
+	it("still zooms after the slight pan of a finger", () => {
+		expect(tapZoom({ x: 26, y: 35, scale: 0.5 }, { x: 0, y: 0 }, fit).scale).toBe(1);
+	});
+
+	it("fits again from the zoomed view", () => {
+		expect(tapZoom(tapZoom(fit, { x: 100, y: 200 }, fit), { x: 10, y: 10 }, fit)).toBe(fit);
+	});
+
+	it("fits a diagram that was panned or zoomed by other means", () => {
+		expect(tapZoom({ x: 200, y: 40, scale: 0.5 }, { x: 0, y: 0 }, fit)).toBe(fit);
+		expect(tapZoom({ x: 20, y: 40, scale: 0.3 }, { x: 0, y: 0 }, fit)).toBe(fit);
+	});
+
+	it("stays within the zoom limits", () => {
+		const large = { x: 0, y: 0, scale: 10 };
+		expect(tapZoom(large, { x: 0, y: 0 }, large).scale).toBe(16);
+	});
 });
