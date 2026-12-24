@@ -13,6 +13,7 @@ import { ReadingMermaid } from "./reading-mermaid";
 import { waitForRender } from "./render-wait";
 import { RockUmlSettingTab } from "./settings/RockUmlSettingTab";
 import { loadSettings } from "./settings/rockuml-settings";
+import { ToolbarReveal } from "./toolbar-reveal";
 import { viewerPane } from "./viewer-pane";
 import { ViewerReturn } from "./viewer-return";
 
@@ -47,6 +48,9 @@ export default class RockUmlPlugin extends Plugin {
 			context.addChild(block);
 			return waitForRender(block.firstRender);
 		});
+		const reveal = new ToolbarReveal();
+		this.registerDomEvent(this.app.workspace.containerEl.ownerDocument, "click", event => reveal.tap(event.target), { capture: true });
+		this.register(() => reveal.hide());
 		this.registerEditorExtension(ViewPlugin.define(editor => new LiveMermaid(this.app, editor, open, getSettings)));
 		const embeds = new PlantUmlEmbeds(this.app, plantUml, getSettings);
 		this.registerEditorExtension(ViewPlugin.define(editor => new LivePlantUmlEmbeds(editor, embeds)));

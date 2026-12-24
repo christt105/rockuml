@@ -1,9 +1,10 @@
 import { Component, setIcon } from "obsidian";
 import { createControlGroup } from "./control-group";
 import type { DiagramLanguage } from "./diagram";
+import { DoubleTap } from "./double-tap";
 import { svgSize } from "./svg-size";
 import { DiagramSearch } from "./diagram-search";
-import { boundedScale, centerOnRect, fitDiagram, pan, similarDiagramSize, zoomAt } from "./pan-zoom";
+import { boundedScale, centerOnRect, fitDiagram, pan, similarDiagramSize, tapZoom, zoomAt } from "./pan-zoom";
 import type { GestureStep } from "./gesture-step";
 import { PointerGestures } from "./pointer-gestures";
 import type { Point } from "./point";
@@ -31,6 +32,7 @@ export class DiagramCanvas extends Component {
 	private transform: Transform = { x: 0, y: 0, scale: 1 };
 	private fitting = true;
 	private readonly gestures = new PointerGestures();
+	private readonly taps = new DoubleTap();
 	private readonly search: DiagramSearch;
 
 	constructor(host: HTMLElement, controlsHost = host) {
@@ -71,8 +73,12 @@ export class DiagramCanvas extends Component {
 			}
 			this.viewport.setPointerCapture(event.pointerId);
 			this.viewport.addClass("is-dragging");
+			if (event.pointerType !== "mouse" && event.target === this.viewport) {
+				this.taps.down(event.pointerId, { x: event.clientX, y: event.clientY }, event.timeStamp);
+			}
 		});
 		this.registerDomEvent(this.viewport, "pointermove", event => {
+			this.taps.move(event.pointerId, { x: event.clientX, y: event.clientY });
 			const step = this.gestures.move(event.pointerId, { x: event.clientX, y: event.clientY });
 			if (step) {
 				this.applyGesture(step);
@@ -84,9 +90,19 @@ export class DiagramCanvas extends Component {
 				this.viewport.removeClass("is-dragging");
 			}
 		};
-		this.registerDomEvent(this.viewport, "pointerup", release);
-		this.registerDomEvent(this.viewport, "pointercancel", release);
-		this.registerDomEvent(this.viewport, "lostpointercapture", release);
+		const cancel = (event: PointerEvent) => {
+			this.taps.cancel(event.pointerId);
+			release(event);
+		};
+		this.registerDomEvent(this.viewport, "pointerup", event => {
+			const tap = this.taps.up(event.pointerId, { x: event.clientX, y: event.clientY }, event.timeStamp);
+			release(event);
+			if (tap) {
+				this.toggleTapZoom(this.localPoint(tap));
+			}
+		});
+		this.registerDomEvent(this.viewport, "pointercancel", cancel);
+		this.registerDomEvent(this.viewport, "lostpointercapture", cancel);
 		for (const type of ["touchstart", "touchmove"] as const) {
 			this.registerDomEvent(this.viewport, type, event => event.stopPropagation(), { passive: true });
 		}
@@ -181,6 +197,15 @@ export class DiagramCanvas extends Component {
 		if (fit) {
 			this.fitting = false;
 			this.apply(zoomAt(this.transform, point, boundedScale(scale, fit.scale)));
+		}
+	}
+
+	private toggleTapZoom(point: Point): void {
+		const fit = this.fitTransform();
+		if (fit) {
+			const next = tapZoom(this.transform, point, fit);
+			this.fitting = next === fit;
+			this.apply(next);
 		}
 	}
 

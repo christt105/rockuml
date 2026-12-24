@@ -33,6 +33,10 @@ export function boundedScale(scale: number, fitScale: number): number {
 	return Math.min(16, Math.max(Math.min(0.05, fitScale), scale));
 }
 
+export function tapZoom(current: Transform, point: Point, fit: Transform): Transform {
+	const fitted = Math.abs(current.scale / fit.scale - 1) < 0.01;
+	return fitted ? zoomAt(current, point, boundedScale(current.scale * 2, fit.scale)) : fit;
+}
 
 export function similarDiagramSize(previous: Size, next: Size): boolean {
 	return Math.abs(next.width - previous.width) <= previous.width * 0.1

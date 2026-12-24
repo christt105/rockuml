@@ -160,6 +160,15 @@ it("reloads a changed file once and asks the canvas to preserve its position", a
 	expect(save).not.toHaveBeenCalled();
 });
 
+it("hides the status before drawing, so the diagram is fitted to the final viewport", async () => {
+	const { view } = await open(first);
+	let statusHidden: boolean | undefined;
+	show.mockImplementationOnce(() => { statusHidden = view["status"].hidden; });
+	view.setViewData(second, false);
+	await vi.advanceTimersByTimeAsync(0);
+	expect(statusHidden).toBe(true);
+});
+
 it("switches between diagrams and fits each new selection", async () => {
 	const { view } = await open(`${first}\n${second}`);
 	expect(view["previous"].disabled).toBe(true);

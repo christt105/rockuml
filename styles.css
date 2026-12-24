@@ -21,14 +21,16 @@
 	border-radius: var(--radius-m);
 }
 
-:is(.mermaid, .rockuml-plantuml):hover > .rockuml-toolbar,
-:is(.mermaid, .rockuml-plantuml):focus-within > .rockuml-toolbar {
-	opacity: 1;
-	pointer-events: auto;
+@media (hover: hover) {
+	:is(.mermaid, .rockuml-plantuml):hover > .rockuml-toolbar,
+	:is(.mermaid, .rockuml-plantuml):focus-within > .rockuml-toolbar {
+		opacity: 1;
+		pointer-events: auto;
+	}
 }
 
 @media (hover: none) {
-	.rockuml-toolbar {
+	:is(.mermaid, .rockuml-plantuml):is(.is-revealed, :has(:focus-visible)) > .rockuml-toolbar {
 		opacity: 1;
 		pointer-events: auto;
 	}
