@@ -34,8 +34,7 @@ export function boundedScale(scale: number, fitScale: number): number {
 }
 
 export function tapZoom(current: Transform, point: Point, fit: Transform): Transform {
-	const fitted = Math.abs(current.scale / fit.scale - 1) < 0.01
-		&& Math.hypot(current.x - fit.x, current.y - fit.y) <= 24;
+	const fitted = Math.abs(current.scale / fit.scale - 1) < 0.01;
 	return fitted ? zoomAt(current, point, boundedScale(current.scale * 2, fit.scale)) : fit;
 }
 

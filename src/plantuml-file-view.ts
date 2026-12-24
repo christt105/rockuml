@@ -309,8 +309,8 @@ export class PlantUmlFileView extends TextFileView {
 				this.renderFailed(message, own ? start + location.line : undefined);
 				return;
 			}
-			this.canvas.show(svg, "plantuml", true);
 			this.setStatus("");
+			this.canvas.show(svg, "plantuml", true);
 		} catch (error) {
 			if (revision === this.revision) {
 				this.renderFailed(error instanceof Error ? error.message : "PlantUML could not render this diagram.");

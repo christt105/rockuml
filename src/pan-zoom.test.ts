@@ -63,17 +63,22 @@ describe("tapZoom", () => {
 		expect((200 - zoomed.y) / zoomed.scale).toBe((200 - fit.y) / fit.scale);
 	});
 
-	it("still zooms after the slight pan of a finger", () => {
-		expect(tapZoom({ x: 26, y: 35, scale: 0.5 }, { x: 0, y: 0 }, fit).scale).toBe(1);
+	it("zooms a diagram that was panned at the fitted scale, around the tapped point", () => {
+		const panned = { x: 300, y: -90, scale: 0.5 };
+		expect(tapZoom(panned, { x: 100, y: 200 }, fit)).toEqual({ x: 500, y: -380, scale: 1 });
+	});
+
+	it("tolerates a small difference from the fitted scale", () => {
+		expect(tapZoom({ x: 20, y: 40, scale: 0.502 }, { x: 0, y: 0 }, fit).scale).toBe(1.004);
 	});
 
 	it("fits again from the zoomed view", () => {
 		expect(tapZoom(tapZoom(fit, { x: 100, y: 200 }, fit), { x: 10, y: 10 }, fit)).toBe(fit);
 	});
 
-	it("fits a diagram that was panned or zoomed by other means", () => {
-		expect(tapZoom({ x: 200, y: 40, scale: 0.5 }, { x: 0, y: 0 }, fit)).toBe(fit);
+	it("fits a diagram at any other scale", () => {
 		expect(tapZoom({ x: 20, y: 40, scale: 0.3 }, { x: 0, y: 0 }, fit)).toBe(fit);
+		expect(tapZoom({ x: 20, y: 40, scale: 0.6 }, { x: 0, y: 0 }, fit)).toBe(fit);
 	});
 
 	it("stays within the zoom limits", () => {
