@@ -37,7 +37,7 @@ export class LiveMermaid {
 		}
 		for (const widget of Array.from(this.editor.contentDOM.querySelectorAll<HTMLElement>(".cm-embed-block.cm-lang-mermaid"))) {
 			const element = widget.querySelector<HTMLElement>(":scope > .mermaid");
-			if (element?.querySelector(":scope > svg") && !this.toolbars.has(element)) {
+			if (element?.querySelector(":scope > svg") && !element.querySelector(":scope > .rockuml-toolbar")) {
 				const toolbar = diagramToolbar(this.app, element, () => this.getDiagram(widget), this.open, this.getSettings);
 				this.toolbars.set(element, toolbar);
 			}
